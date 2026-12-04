@@ -66,7 +66,7 @@
         確定生成
         <q-img
           no-spinner
-          src="~/assets/images/home/star.png"
+          src="~/assets/images/home/star.webp"
           alt="星星"
           class="w-[30%] absolute -right-[10%] top-[5%] pointer-events-none -translate-y-1/2" />
       </ZoomOut>

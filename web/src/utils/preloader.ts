@@ -14,8 +14,8 @@ export class Preloader {
   }
 
   private async loadImages() {
-    const assetModules = import.meta.glob('/src/assets/**/*.{png,jpg,jpeg,svg,gif}');
-    const publicModules = import.meta.glob('/public/im*/**/*.{png,jpg,jpeg,svg,gif}', {
+    const assetModules = import.meta.glob('/src/assets/**/*.{png,jpg,jpeg,webp,svg,gif}');
+    const publicModules = import.meta.glob('/public/im*/**/*.{png,jpg,jpeg,webp,svg,gif}', {
       as: 'url',
     });
 

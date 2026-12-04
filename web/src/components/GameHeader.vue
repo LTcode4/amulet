@@ -4,7 +4,7 @@
     <div class="absolute w-full h-full top-0 left-0 glass"></div>
     <q-img
       no-spinner
-      src="~/assets/images/game/title.png"
+      src="~/assets/images/game/title.webp"
       alt="五行運轉 扭轉人生"
       class="absolute top-[25%] left-0 w-full" />
   </div>

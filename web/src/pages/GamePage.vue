@@ -2,7 +2,7 @@
   <div class="w-full h-full bg-[#868686]">
     <q-img
       no-spinner
-      src="~/assets/images/game/bg.png"
+      src="~/assets/images/game/bg.webp"
       alt="首頁背景"
       class="w-full h-full bg-shadow" />
     <article
@@ -13,7 +13,7 @@
           <q-img
             no-spinner
             ref="startButtonRef"
-            src="~/assets/images/home/start.png"
+            src="~/assets/images/home/start.webp"
             alt="五行運轉按鈕"
             class="w-full opacity-1 transform downloadable"
             :style="{

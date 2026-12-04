@@ -2,14 +2,14 @@
   <div class="bg-cover bg-center relative w-full h-full overflow-hidden">
     <q-img
       no-spinner
-      src="~/assets/images/result/bg.jpg"
+      src="~/assets/images/result/bg.webp"
       alt="首頁背景"
       class="w-full h-full min-h-[100dvh]" />
     <div
       class="w-full pb-[5%] flex flex-col flex-nowrap justify-between absolute bottom-0 left-0 h-full items-center">
       <q-img
         no-spinner
-        src="~/assets/images/result/title.png"
+        src="~/assets/images/result/title.webp"
         alt="圖片生成成功"
         class="w-full mt-[4.6dvh] min-h-[calc((85.422/667)*100dvh)]" />
       <div
@@ -45,7 +45,7 @@
               下載
               <q-img
                 no-spinner
-                src="~/assets/images/home/star.png"
+                src="~/assets/images/home/star.webp"
                 alt="星星"
                 class="w-[30%] absolute -right-[13px] top-[5px] pointer-events-none -translate-y-1/2" />
             </ZoomOut>

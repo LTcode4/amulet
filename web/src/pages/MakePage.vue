@@ -2,7 +2,7 @@
   <div class="w-full h-full overflow-hidden">
     <q-img
       no-spinner
-      src="~/assets/images/home/bg.jpg"
+      src="~/assets/images/home/bg.webp"
       alt="首頁背景"
       class="w-full h-full min-h-[100dvh]" />
     <!-- 載入中遮罩 -->
@@ -16,13 +16,13 @@
     <div
       class="w-full overflow-hidden flex flex-col flex-nowrap justify-between absolute bottom-0 left-0 h-full items-center space-y-1"
       :class="{ 'opacity-0 pointer-events-none': isLoading }">
-      <q-img no-spinner src="~/assets/images/make/title.png" alt="您的御守" class="w-full" />
+      <q-img no-spinner src="~/assets/images/make/title.webp" alt="您的御守" class="w-full" />
       <div
         ref="captureArea"
         class="w-[70%] h-auto md:w-[70%] md:h-auto landscape:w-[70%] landscape:h-auto z-10 relative [container-type:inline-size]">
         <q-img
           ref="baseImage"
-          :src="`/images/result/${store.userCardId}.jpg`"
+          :src="`/images/result/${store.userCardId}.webp`"
           alt="扭蛋御守"
           class="shadow w-full z-10"
           @load="onBaseImageLoad" />
@@ -42,7 +42,7 @@
       <div class="w-full relative">
         <q-img
           no-spinner
-          src="~/assets/images/home/start.png"
+          src="~/assets/images/home/start.webp"
           alt="使用者操作區域"
           class="w-[150%] absolute -translate-x-1/2 aspect-auto -translate-y-[20%] left-1/2 top-0 opacity-[0.1]" />
         <SecondStep
@@ -382,11 +382,11 @@ const captureAreaAsImage = async (): Promise<string> => {
 
   // 載入基礎圖片
   try {
-    const baseImg = await loadImageToCanvas(`/images/result/${store.userCardId}.jpg`);
+    const baseImg = await loadImageToCanvas(`/images/result/${store.userCardId}.webp`);
     ctx.drawImage(baseImg, 0, 0, targetWidth, targetHeight);
   } catch (e) {
     Sentry.captureException(
-      `載入/images/result/${store.userCardId}.jpg圖片並轉換為 Canvas 失敗:${e}`,
+      `載入/images/result/${store.userCardId}.webp圖片並轉換為 Canvas 失敗:${e}`,
     );
   }
   // 如果有覆蓋圖片，載入並繪製（不加陰影）
