@@ -115,7 +115,7 @@ app.get('/health', (req, res) => {
 app.get('/', (req, res) => {
     res.json({
         message: 'Image Processing API Server',
-        version: '1.0.1',
+        version: require('./package.json').version,
         endpoints: {
             health: '/health',
             upload: 'POST /api/upload-image',
