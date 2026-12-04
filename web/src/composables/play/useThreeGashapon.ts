@@ -190,6 +190,19 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
   // 清理資源
   const cleanup = () => {
     if (animationId) cancelAnimationFrame(animationId);
+    if (scene) {
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry?.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        materials.forEach((m) => {
+          (m as THREE.MeshPhongMaterial).map?.dispose();
+          m.dispose();
+        });
+      });
+      scene.clear();
+    }
     if (renderer) renderer.dispose();
   };
 
