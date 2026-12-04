@@ -388,6 +388,8 @@ const handleResize = () => {
 };
 
 // 更新渲染循環 - 下方盒子
+let rafId = 0;
+let initTimer: ReturnType<typeof setTimeout> | undefined;
 const animate = (time: number) => {
   // 更新物理模擬
   if (boxWorld) {
@@ -423,7 +425,7 @@ const animate = (time: number) => {
   }
 
   // 請求下一幀
-  requestAnimationFrame(animate);
+  rafId = requestAnimationFrame(animate);
 };
 
 // 處理陀螺儀事件
@@ -453,11 +455,11 @@ defineExpose({
 // 元件掛載時初始化
 onMounted(() => {
   // 延遲一小段時間後初始化場景，確保DOM已經完全渲染
-  setTimeout(() => {
+  initTimer = setTimeout(() => {
     initBoxScene();
     // 初始調用一次handleResize以確保尺寸正確
     handleResize();
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   }, 100);
 
   window.addEventListener('resize', handleResize);
@@ -466,6 +468,8 @@ onMounted(() => {
 
 // 元件銷毀前清理
 onBeforeUnmount(() => {
+  clearTimeout(initTimer);
+  cancelAnimationFrame(rafId);
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('deviceorientation', handleOrientation);
 

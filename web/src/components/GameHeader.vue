@@ -4,7 +4,7 @@
     <div class="absolute w-full h-full top-0 left-0 glass"></div>
     <q-img
       no-spinner
-      src="~/assets/images/game/title.png"
+      src="~/assets/images/game/title.webp"
       alt="五行運轉 扭轉人生"
       class="absolute top-[25%] left-0 w-full" />
   </div>
@@ -619,6 +619,8 @@ const handleResize = () => {
 };
 
 // 更新渲染循環 - 上方容器
+let rafId = 0;
+let initTimer: ReturnType<typeof setTimeout> | undefined;
 const animate = (time: number) => {
   const delta = (time - lastTime) / 1000;
   lastTime = time;
@@ -708,7 +710,48 @@ const animate = (time: number) => {
   }
 
   // 請求下一幀
-  requestAnimationFrame(animate);
+  rafId = requestAnimationFrame(animate);
+};
+
+// 鍵盤備用控制（具名函式，以便卸載時移除）
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!world) return;
+  let gravityX = world.gravity.x;
+  let gravityZ = world.gravity.z;
+
+  switch (event.key) {
+    case 'ArrowUp':
+      gravityZ = -9.82;
+      gravityX = 0;
+      break;
+    case 'ArrowDown':
+      gravityZ = 9.82;
+      gravityX = 0;
+      break;
+    case 'ArrowLeft':
+      gravityX = -9.82;
+      gravityZ = 0;
+      break;
+    case 'ArrowRight':
+      gravityX = 9.82;
+      gravityZ = 0;
+      break;
+    case 'r':
+      // 重置重力
+      gravityX = 0;
+      gravityZ = 0;
+      break;
+    case ' ':
+      // 空白鍵添加新球
+      if (ballsToAdd > 0) {
+        createOneBall();
+      }
+      break;
+    default:
+      break;
+  }
+
+  world.gravity.set(gravityX, -9.82, gravityZ);
 };
 
 // 設置控制選項（鍵盤和備用控制）
@@ -716,45 +759,7 @@ const setupControls = () => {
   // 使用虛擬操控按鈕來提供備用控制
   const setupVirtualControls = () => {
     // 使用鍵盤方向鍵作為備用控制
-    window.addEventListener('keydown', (event) => {
-      let gravityX = world.gravity.x;
-      let gravityZ = world.gravity.z;
-
-      switch (event.key) {
-        case 'ArrowUp':
-          gravityZ = -9.82;
-          gravityX = 0;
-          break;
-        case 'ArrowDown':
-          gravityZ = 9.82;
-          gravityX = 0;
-          break;
-        case 'ArrowLeft':
-          gravityX = -9.82;
-          gravityZ = 0;
-          break;
-        case 'ArrowRight':
-          gravityX = 9.82;
-          gravityZ = 0;
-          break;
-        case 'r':
-          // 重置重力
-          gravityX = 0;
-          gravityZ = 0;
-          break;
-        case ' ':
-          // 空白鍵添加新球
-          if (ballsToAdd > 0) {
-            createOneBall();
-          }
-          break;
-        default:
-          // 處理其他按鍵或不做任何事
-          break;
-      }
-
-      world.gravity.set(gravityX, -9.82, gravityZ);
-    });
+    window.addEventListener('keydown', handleKeydown);
   };
 
   // 設置虛擬控制作為備用方案
@@ -778,12 +783,12 @@ defineExpose({
 // 元件掛載時初始化
 onMounted(() => {
   // 延遲一小段時間後初始化場景，確保DOM已經完全渲染
-  setTimeout(() => {
+  initTimer = setTimeout(() => {
     initScene();
     setupControls();
     // 初始調用一次handleResize以確保尺寸正確
     handleResize();
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
 
     // 如果已經有陀螺儀權限，直接啟用陀螺儀監聽
     if (hasPermission.value) {
@@ -796,6 +801,9 @@ onMounted(() => {
 
 // 元件銷毀前清理
 onBeforeUnmount(() => {
+  clearTimeout(initTimer);
+  cancelAnimationFrame(rafId);
+  window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('deviceorientation', handleOrientation);
   window.removeEventListener('deviceorientationabsolute', handleOrientation);

@@ -9,7 +9,7 @@
             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
               <RippleLoader color="white" ripple-color="rgba(255,255,255,0.5)" :durantion="1" />
             </div>
-            <img src="~assets/images/home/egg.png" class="ld ld-bounce-in infinite w-[12%]" />
+            <img src="~assets/images/home/egg.webp" class="ld ld-bounce-in infinite w-[12%]" />
             <div
               class="absolute bottom-1/3 left-1/2 -translate-x-1/2 flex flex-nowrap items-center gap-x-2">
               <h3 class="text-white h3 font-bold mb-1">Loading</h3>

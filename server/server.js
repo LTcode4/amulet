@@ -6,16 +6,40 @@ const fs = require('fs');
 const sharp = require('sharp');
 const { v4: uuidv4 } = require('uuid');
 const cron = require('node-cron');
+const { rateLimit } = require('express-rate-limit');
 require('dotenv').config();
+const { imagesDir, isS3, saveImage, imageExists, publicImageUrl } = require('./storage');
+const { parseShareId, renderSharePage } = require('./sharePage');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// 建立images資料夾（如果不存在）
-const imagesDir = path.join(__dirname, 'images');
-if (!fs.existsSync(imagesDir)) {
-    fs.mkdirSync(imagesDir, { recursive: true });
-}
+// 上傳限制
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 解碼後的圖片大小上限
+const MAX_IMAGE_SIDE = 1500; // 寬高上限（前端固定輸出 600x600）
+const ALLOWED_FORMATS = ['jpeg', 'png', 'webp'];
+
+// EB 架構為 ALB -> nginx -> node，信任兩層 proxy 才能取得使用者真實 IP（頻率限制用）
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 2));
+
+// 對外的 API 網址（組分享連結用），未設定時用請求的網址
+const apiBaseUrl = (req) =>
+    (process.env.API_PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+// 頻率限制：上傳每個 IP 每 15 分鐘 20 次；分享頁每分鐘 120 次
+const uploadLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: Number(process.env.UPLOAD_RATE_LIMIT ?? 20),
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { success: false, message: '上傳次數過多，請稍後再試' },
+});
+const shareLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 120,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+});
 
 // 中介軟體設定
 app.use(helmet({
@@ -72,11 +96,11 @@ app.use((req, res, next) => {
     }
 });
 
-app.use(express.json({ limit: '50mb' })); // 支援大型base64圖片
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// base64 會比原檔大約 1/3，留一點餘裕
+app.use(express.json({ limit: '5mb' }));
 
-// 靜態檔案服務（可選，用於直接存取圖片）
-app.use('/images', express.static(imagesDir));
+// 靜態檔案服務（本機儲存模式；S3 模式下舊圖片仍可從這裡讀到）
+app.use('/images', express.static(imagesDir, { maxAge: '30d', immutable: true }));
 
 // 健康檢查端點
 app.get('/health', (req, res) => {
@@ -91,26 +115,23 @@ app.get('/health', (req, res) => {
 app.get('/', (req, res) => {
     res.json({
         message: 'Image Processing API Server',
-        version: '1.0.1',
+        version: require('./package.json').version,
         endpoints: {
             health: '/health',
             upload: 'POST /api/upload-image',
-            cleanup: 'POST /api/cleanup-images'
+            share: 'GET /s/:id',
         },
-        features: {
-            autoCleanup: '每月1號凌晨2:00自動清理30天以上的圖片',
-            manualCleanup: '可透過 /api/cleanup-images 手動觸發清理'
-        }
+        storage: isS3() ? 's3' : 'local'
     });
 });
 
 // Base64轉PNG圖片上傳API
-app.post('/api/upload-image', async (req, res) => {
+app.post('/api/upload-image', uploadLimiter, async (req, res) => {
     try {
-        const { image } = req.body;
+        const { image, cardId } = req.body;
 
         // 驗證base64資料
-        if (!image) {
+        if (!image || typeof image !== 'string') {
             return res.status(400).json({
                 success: false,
                 message: '缺少圖片資料'
@@ -133,26 +154,46 @@ app.post('/api/upload-image', async (req, res) => {
 
         // 轉換base64為buffer
         const imageBuffer = Buffer.from(base64Data, 'base64');
+        if (imageBuffer.length > MAX_UPLOAD_BYTES) {
+            return res.status(413).json({ success: false, message: '圖片檔案過大' });
+        }
 
-        // 產生唯一檔名
-        const timestamp = Date.now();
-        const uniqueId = uuidv4();
-        const filename = `${timestamp}_${uniqueId}.png`;
-        const filepath = path.join(imagesDir, filename);
+        // 檢查實際格式與尺寸（不相信前端宣稱的格式）
+        let metadata;
+        try {
+            metadata = await sharp(imageBuffer).metadata();
+        } catch {
+            return res.status(400).json({ success: false, message: '不支援的圖片格式' });
+        }
+        if (!ALLOWED_FORMATS.includes(metadata.format)) {
+            return res.status(400).json({ success: false, message: '不支援的圖片格式' });
+        }
+        if (!metadata.width || !metadata.height ||
+            metadata.width > MAX_IMAGE_SIDE || metadata.height > MAX_IMAGE_SIDE) {
+            return res.status(400).json({ success: false, message: '圖片尺寸不符' });
+        }
 
-        // 使用Sharp處理圖片：轉換為PNG並壓縮
-        await sharp(imageBuffer)
-            .png({
-                quality: 80,           // 標準壓縮品質
-                compressionLevel: 6,   // PNG壓縮等級
-                progressive: false
-            })
-            .toFile(filepath);
+        // 重新編碼為 JPEG：檔案小，也會去掉原檔夾帶的其他資料
+        const output = await sharp(imageBuffer)
+            .rotate()
+            .flatten({ background: '#ffffff' })
+            .jpeg({ quality: 85, mozjpeg: true })
+            .toBuffer();
 
-        // 回傳成功結果
+        // 產生唯一檔名（含卡號，分享頁用來顯示御守名稱）
+        const card = Number.isInteger(cardId) && cardId >= 1 && cardId <= 6 ? cardId : null;
+        const id = `${Date.now()}_${card ? `${card}_` : ''}${uuidv4()}`;
+        const filename = `${id}.jpg`;
+
+        await saveImage(filename, output, 'image/jpeg');
+
+        const base = apiBaseUrl(req);
         res.status(200).json({
             success: true,
-            filename: filename,
+            id,
+            filename,
+            url: publicImageUrl(filename, base),
+            shareUrl: `${base}/s/${id}`,
             message: '圖片上傳成功',
             timestamp: new Date().toISOString()
         });
@@ -194,6 +235,9 @@ async function cleanupOldImages() {
     try {
         console.log('🧹 開始執行圖片清理...');
         
+        if (!fs.existsSync(imagesDir)) {
+            return { deletedCount: 0, totalSize: 0, timestamp: new Date().toISOString() };
+        }
         const files = await fs.promises.readdir(imagesDir);
         const now = Date.now();
         const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000; // 30天的毫秒數
@@ -234,7 +278,39 @@ async function cleanupOldImages() {
     }
 }
 
-// 設定每月清理任務 - 每月1號凌晨2:00執行
+// 個人分享頁
+app.get('/s/:id', shareLimiter, async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const parsed = parseShareId(id);
+        if (!parsed) return res.status(404).send('Not Found');
+
+        // 新圖片為 .jpg；舊圖片為 .png（只存在本機）
+        let filename = `${id}.jpg`;
+        if (!(await imageExists(filename))) {
+            const legacy = `${id}.png`;
+            if (!isS3() && fs.existsSync(path.join(imagesDir, legacy))) {
+                filename = legacy;
+            } else {
+                return res.status(404).send('這個御守已經過期或不存在');
+            }
+        }
+
+        const base = apiBaseUrl(req);
+        const imageUrl = filename.endsWith('.png') ? `${base}/images/${filename}` : publicImageUrl(filename, base);
+        res.set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'public, max-age=300',
+            // 預設的 helmet CSP 不允許外部圖片與字型，這頁需要 CDN 圖片
+            'Content-Security-Policy': `default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+        });
+        res.send(renderSharePage({ imageUrl, shareUrl: `${base}/s/${id}`, cardId: parsed.cardId }));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// 設定每月清理任務 - 每月1號凌晨2:00執行（S3 模式改用 bucket lifecycle rule 自動刪除）
 cron.schedule('0 2 1 * *', async () => {
     console.log('📅 觸發每月圖片清理任務');
     try {
@@ -248,6 +324,11 @@ cron.schedule('0 2 1 * *', async () => {
 
 // 手動清理API端點（可選，用於測試或緊急清理）
 app.post('/api/cleanup-images', async (req, res) => {
+    // 需要 CLEANUP_TOKEN；未設定時一律拒絕，只保留 cron 自動清理
+    const token = process.env.CLEANUP_TOKEN;
+    if (!token || req.get('authorization') !== `Bearer ${token}`) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
     try {
         const result = await cleanupOldImages();
         res.status(200).json({
@@ -267,6 +348,10 @@ app.post('/api/cleanup-images', async (req, res) => {
 
 // 錯誤處理中介軟體
 app.use((error, req, res, next) => {
+    // body-parser 的大小超過上限等錯誤會帶 status（例如 413）
+    if (error.status && error.status < 500) {
+        return res.status(error.status).json({ success: false, message: error.status === 413 ? '圖片檔案過大' : '請求格式錯誤' });
+    }
     console.error('未處理的錯誤:', error);
     res.status(500).json({
         success: false,
@@ -284,8 +369,8 @@ app.listen(PORT, () => {
     console.log(`🚀 伺服器${serverUrl}`);
     console.log(`📁 圖片儲存路徑: ${imagesDir}`);
     console.log(`🏥 健康檢查: ${healthUrl}`);
-    console.log(`🧹 自動清理: 每月1號凌晨2:00清理30天以上的圖片`);
-    console.log(`🔧 手動清理: POST ${isProduction ? '' : 'http://localhost:' + PORT}/api/cleanup-images`);
+    console.log(`🗄️  儲存模式: ${isS3() ? `S3 (${process.env.S3_BUCKET})` : '本機'}`);
+    console.log(`🧹 自動清理: 每月1號凌晨2:00清理30天以上的本機圖片`);
 });
 
 module.exports = app;

@@ -2,7 +2,7 @@
   <div class="w-full h-full bg-[#868686]">
     <q-img
       no-spinner
-      src="~/assets/images/game/bg.png"
+      src="~/assets/images/game/bg.webp"
       alt="首頁背景"
       class="w-full h-full bg-shadow" />
     <article
@@ -13,7 +13,7 @@
           <q-img
             no-spinner
             ref="startButtonRef"
-            src="~/assets/images/home/start.png"
+            src="~/assets/images/home/start.webp"
             alt="五行運轉按鈕"
             class="w-full opacity-1 transform downloadable"
             :style="{
@@ -74,6 +74,7 @@ const remainingTime = ref(2000); // 2秒，以毫秒為單位
 const totalRequiredTime = 2000; // 總共需要長按的時間
 
 let pressTimer: ReturnType<typeof setTimeout> | null = null;
+let checkInterval: ReturnType<typeof setInterval> | undefined;
 let pressStartTime = 0;
 let accumulatedTime = 0; // 累積的長按時間
 let hasExecuted = false; // 控制最多執行一次
@@ -110,7 +111,8 @@ const handleStartClick = () => {
   ball.isTransferring = true;
 
   // 設置一個計時器檢查球體位置
-  const checkInterval = setInterval(() => {
+  clearInterval(checkInterval);
+  checkInterval = setInterval(() => {
     // 檢查球體是否已經掉出容器底部
     if (ball.body.position.y < -15) {
       // containerHeight = 15
@@ -216,6 +218,7 @@ const play = () => {
 
 // 組件卸載前清除計時器
 onBeforeUnmount(() => {
+  clearInterval(checkInterval);
   if (pressTimer) {
     clearTimeout(pressTimer);
   }

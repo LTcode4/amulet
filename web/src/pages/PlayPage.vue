@@ -2,7 +2,7 @@
   <div class="w-full h-full bg-[#fff] overflow-hidden">
     <q-img
       no-spinner
-      src="~/assets/images/home/bg.jpg"
+      src="~/assets/images/home/bg.webp"
       alt="首頁背景"
       class="w-full h-[100vh] object-cover object-bottom min-h-[100dvh] bg-shadow" />
 
@@ -28,7 +28,7 @@
       <q-img
         no-spinner
         v-if="store.userCardId"
-        :src="`/images/cards/${store.userCardId}.png`"
+        :src="`/images/cards/${store.userCardId}.webp`"
         class="w-[0px] z-[99999] absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
         :class="{ card: showCard }" />
     </div>

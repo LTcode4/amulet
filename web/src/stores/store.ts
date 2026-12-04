@@ -6,6 +6,7 @@ interface CounterState {
   userCardId: number | null;
   userText: string | null;
   userImage: string | null;
+  shareUrl: string | null;
 }
 
 export const useCounterStore = defineStore('counter', {
@@ -13,6 +14,7 @@ export const useCounterStore = defineStore('counter', {
     userCardId: 1,
     userText: null,
     userImage: null,
+    shareUrl: null,
   }),
   getters: {},
   actions: {
@@ -20,6 +22,7 @@ export const useCounterStore = defineStore('counter', {
       this.userCardId = 1;
       this.userText = null;
       this.userImage = null;
+      this.shareUrl = null;
     },
     getName() {
       let result = null;
@@ -58,9 +61,10 @@ export const useCounterStore = defineStore('counter', {
     },
     async uploadAndSetImage(imageBase64: string) {
       try {
-        const filename = await sdk.uploadImageToServer(imageBase64);
-        const imageUrl = `${process.env.IMAGE_API_URL}/images/${filename}`;
+        const result = await sdk.uploadImageToServer(imageBase64, this.userCardId);
+        const imageUrl = result.url ?? `${process.env.IMAGE_API_URL}/images/${result.filename}`;
         this.setUserGeneratedImage(imageUrl);
+        this.shareUrl = result.shareUrl ?? null;
       } catch (e) {
         Sentry.captureException(`圖片API上傳失敗:${e}`);
         throw e;

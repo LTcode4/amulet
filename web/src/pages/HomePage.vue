@@ -1,7 +1,7 @@
 <template>
   <div @click="toGame" class="button cursor-pointer relative w-full h-full">
     <img
-      src="~/assets/images/home/bg.jpg"
+      src="~/assets/images/home/bg.webp"
       alt="首頁背景"
       class="w-full h-full absolute top-0 left-0 object-cover" />
     <article
@@ -9,12 +9,12 @@
       <div class="relative w-full mb-[30px]">
         <q-img
           no-spinner
-          src="~/assets/images/home/title.png"
+          src="~/assets/images/home/title.webp"
           alt="五行運轉 扭轉人生"
           class="w-full" />
         <q-img
           no-spinner
-          src="~/assets/images/home/egg.png"
+          src="~/assets/images/home/egg.webp"
           alt="扭轉人生"
           class="w-[22%] absolute bottom-[4%] left-[23%]" />
       </div>
@@ -22,7 +22,7 @@
         <div class="w-full h-[9vh]"></div>
         <q-img
           no-spinner
-          src="~/assets/images/home/start.png"
+          src="~/assets/images/home/start.webp"
           alt="五行運轉按鈕"
           class="w-[90%] opacity-[0.1] absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2"
           :class="{ start: type === 3 }" />
@@ -63,22 +63,22 @@
 
       <div class="w-[90%] flex-col flex relative">
         <div class="justify-center flex">
-          <img src="~/assets/images/home/amulet1.png" alt="健康御守" class="w-[30%] amulet" />
-          <img src="~/assets/images/home/amulet2.png" alt="財富御守" class="w-[32.5%] amulet" />
+          <img src="~/assets/images/home/amulet1.webp" alt="健康御守" class="w-[30%] amulet" />
+          <img src="~/assets/images/home/amulet2.webp" alt="財富御守" class="w-[32.5%] amulet" />
         </div>
         <div class="flex -translate-y-[30%]">
           <img
-            src="~/assets/images/home/amulet3.png"
+            src="~/assets/images/home/amulet3.webp"
             alt="順利御守"
             style="animation-delay: 0.5s"
             class="w-[33%] relative amulet left-[6%]" />
           <img
-            src="~/assets/images/home/amulet4.png"
+            src="~/assets/images/home/amulet4.webp"
             alt="好運御守"
             style="animation-delay: 0.75s"
             class="w-[28%] amulet z-[2]" />
           <img
-            src="~/assets/images/home/amulet5.png"
+            src="~/assets/images/home/amulet5.webp"
             alt="平安御守"
             style="animation-delay: 0.5s"
             class="w-[39%] relative amulet right-[8%]" />

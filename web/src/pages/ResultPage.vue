@@ -2,14 +2,14 @@
   <div class="bg-cover bg-center relative w-full h-full overflow-hidden">
     <q-img
       no-spinner
-      src="~/assets/images/result/bg.jpg"
+      src="~/assets/images/result/bg.webp"
       alt="首頁背景"
       class="w-full h-full min-h-[100dvh]" />
     <div
       class="w-full pb-[5%] flex flex-col flex-nowrap justify-between absolute bottom-0 left-0 h-full items-center">
       <q-img
         no-spinner
-        src="~/assets/images/result/title.png"
+        src="~/assets/images/result/title.webp"
         alt="圖片生成成功"
         class="w-full mt-[4.6dvh] min-h-[calc((85.422/667)*100dvh)]" />
       <div
@@ -45,7 +45,7 @@
               下載
               <q-img
                 no-spinner
-                src="~/assets/images/home/star.png"
+                src="~/assets/images/home/star.webp"
                 alt="星星"
                 class="w-[30%] absolute -right-[13px] top-[5px] pointer-events-none -translate-y-1/2" />
             </ZoomOut>
@@ -59,6 +59,7 @@
 import * as Sentry from '@sentry/vue';
 import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { copyToClipboard, Notify } from 'quasar';
 import { useCounterStore } from 'src/stores/store';
 import ZoomOut from 'src/components/ZoomOut.vue';
 import { colors } from 'src/data/balls-message';
@@ -71,39 +72,50 @@ const useColor = computed(() => {
 const toHome = () => {
   router.push({ name: 'HomePage' });
 };
+const download = () => {
+  const a = document.createElement('a');
+  if (store.userImage) {
+    a.href = store.userImage;
+    a.download = `${useColor.value ? useColor.value.name : '專屬御守'}.jpg`;
+    a.click();
+  }
+};
 const share = async () => {
   const text = '點擊連結啟動命運密碼！五行運轉穿越時空，扭轉未來人生軌跡。';
   const dataURL = store.userImage;
   const blob = await (await fetch(dataURL as string)).blob();
-  const imageUrl = [new File([blob], 'image.png', { type: 'image/png' })];
-  const url = `${window.location.origin}?openExternalBrowser=1`;
+  const ext = blob.type === 'image/png' ? 'png' : 'jpg';
+  const imageUrl = [new File([blob], `amulet.${ext}`, { type: blob.type || 'image/jpeg' })];
+  // 有個人分享頁就分享它（社群預覽會顯示自己的御守），否則分享活動首頁
+  const url = store.shareUrl ?? `${window.location.origin}?openExternalBrowser=1`;
   if (navigator.share) {
-    const shareData = {
-      text,
-      url,
-      files: imageUrl,
-    };
+    const withFiles = { text, url, files: imageUrl };
+    // 不支援分享檔案的瀏覽器，改為只分享文字與連結
+    const shareData =
+      navigator.canShare && !navigator.canShare(withFiles) ? { text, url } : withFiles;
     await navigator
       .share(shareData)
       .then()
       .catch((e) => {
+        if ((e as DOMException)?.name === 'AbortError') return; // 使用者取消
         Sentry.captureException(`分享失敗:${e}`);
       });
+    return;
   }
+  // 不支援 Web Share：複製連結並下載圖片
+  try {
+    await copyToClipboard(`${text} ${url}`);
+    Notify.create({ message: '已複製分享連結，並下載御守圖片', position: 'top' });
+  } catch {
+    Notify.create({ message: '此瀏覽器不支援分享，已為您下載御守圖片', position: 'top' });
+  }
+  download();
 };
 
 const isLineApp = () => {
   return /Line/i.test(navigator.userAgent);
 };
 
-const download = () => {
-  const a = document.createElement('a');
-  if (store.userImage) {
-    a.href = store.userImage;
-    a.download = `${useColor.value ? useColor.value.name : '專屬御守'}.png`;
-    a.click();
-  }
-};
 onMounted(() => {
   if (!store.userImage) {
     toHome();
