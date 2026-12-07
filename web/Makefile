@@ -10,7 +10,11 @@ help:
 deploy-stg:
 	npm run build:staging
 	aws s3 sync dist/spa s3://preview-amulet.web-interactive.org --delete
+	# index.html 不快取，部署後使用者馬上拿到新版（assets 檔名有 hash，可長期快取）
+	aws s3 cp dist/spa/index.html s3://preview-amulet.web-interactive.org/index.html --cache-control "no-cache" --content-type "text/html"
 
 deploy-prd:
 	npm run build:production
 	aws s3 sync dist/spa s3://amulet.web-interactive.org --delete
+	# index.html 不快取，部署後使用者馬上拿到新版（assets 檔名有 hash，可長期快取）
+	aws s3 cp dist/spa/index.html s3://amulet.web-interactive.org/index.html --cache-control "no-cache" --content-type "text/html"
