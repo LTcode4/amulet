@@ -69,14 +69,11 @@ let routerTimeout: ReturnType<typeof setTimeout> | null = null;
 // 主要動畫序列
 const startGashaponSequence = async () => {
   try {
-    // 開始 Three.js 動畫
-    await playAnimation();
-
-    // 扭蛋打開瞬間顯示卡片
-    showCard.value = true;
-
-    // 顯示發光效果
-    showGlow(2000);
+    // 開始 Three.js 動畫，扭蛋打開到一半就顯示御守與發光效果
+    await playAnimation(() => {
+      showCard.value = true;
+      showGlow(2000);
+    });
   } catch (e) {
     Sentry.captureException(`動畫執行失敗:${e}`);
   }

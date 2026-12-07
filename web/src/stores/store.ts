@@ -6,6 +6,8 @@ interface CounterState {
   userCardId: number | null;
   userText: string | null;
   userImage: string | null;
+  // 本機產生的圖片 dataURL，分享/下載用（避免跨域 fetch CloudFront 的 CORS 問題）
+  userImageData: string | null;
   shareUrl: string | null;
 }
 
@@ -14,6 +16,7 @@ export const useCounterStore = defineStore('counter', {
     userCardId: 1,
     userText: null,
     userImage: null,
+    userImageData: null,
     shareUrl: null,
   }),
   getters: {},
@@ -22,6 +25,7 @@ export const useCounterStore = defineStore('counter', {
       this.userCardId = 1;
       this.userText = null;
       this.userImage = null;
+      this.userImageData = null;
       this.shareUrl = null;
     },
     getName() {
@@ -60,6 +64,7 @@ export const useCounterStore = defineStore('counter', {
       this.userImage = url;
     },
     async uploadAndSetImage(imageBase64: string) {
+      this.userImageData = imageBase64 || null;
       try {
         const result = await sdk.uploadImageToServer(imageBase64, this.userCardId);
         const imageUrl = result.url ?? `${process.env.IMAGE_API_URL}/images/${result.filename}`;
