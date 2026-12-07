@@ -25,9 +25,11 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
 
 function renderSharePage({ imageUrl, shareUrl, cardId }) {
     const amulet = CARD_NAMES[cardId] || '專屬御守';
-    const title = `我求到了${amulet}！五行運轉 扭轉人生`;
-    const description = '點擊連結啟動命運密碼！五行運轉穿越時空，扭轉未來人生軌跡。';
+    const title = `我幫你求了一個${amulet}！`;
+    const description = '我幫你求了一個御守🙏 五行能量加持，願你平安順心、好運連連！點開收下你的專屬祝福吧～';
     const playUrl = `${SITE_URL}/?openExternalBrowser=1`;
+    // LINE 內建瀏覽器看到 openExternalBrowser=1 會改用手機預設瀏覽器開啟
+    const externalUrl = `${shareUrl}?openExternalBrowser=1`;
     const e = escapeHtml;
 
     return `<!doctype html>
@@ -50,7 +52,12 @@ function renderSharePage({ imageUrl, shareUrl, cardId }) {
 <style>
   body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
     background:#1b1410;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;padding:24px;box-sizing:border-box;text-align:center}
-  img{width:min(80vw,420px);height:auto;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  img{width:min(80vw,420px);height:auto;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);
+    -webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+  .tip{margin:0;font-size:14px;line-height:1.8;color:#e8dcc8;letter-spacing:.05em}
+  .tip strong{color:#d9a441;font-size:16px}
+  .tip small{display:block;font-size:12px;color:#a89c88}
+  .tip a.ext{display:inline;padding:0;border-radius:0;background:none;color:#d9a441;font-weight:400;letter-spacing:0;text-decoration:underline}
   h1{font-size:20px;margin:0;letter-spacing:.1em}
   a{display:inline-block;padding:14px 36px;border-radius:999px;background:#d9a441;color:#1b1410;font-weight:700;text-decoration:none;letter-spacing:.1em}
 </style>
@@ -58,6 +65,11 @@ function renderSharePage({ imageUrl, shareUrl, cardId }) {
 <body>
   <h1>${e(title)}</h1>
   <img src="${e(imageUrl)}" alt="${e(amulet)}" />
+  <p class="tip">
+    <strong>長按圖片即可下載保存</strong><br />
+    圖片僅短期保存，請盡快存到手機<br />
+    <small>若長按沒有反應，請<a class="ext" href="${e(externalUrl)}">改用外部瀏覽器開啟</a>此網頁後再試一次</small>
+  </p>
   <a href="${e(playUrl)}">我也要求御守</a>
 </body>
 </html>`;
