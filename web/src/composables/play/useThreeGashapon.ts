@@ -4,15 +4,12 @@ import * as THREE from 'three';
 export interface GashaponConfig {
   color: number;
   ballRadius?: number;
-  cardImage?: string; // 打開後顯示的御守圖片
+  cardImage?: string;
 }
 
-// 御守圖片（/images/cards/*.webp）的高寬比
 const CARD_ASPECT = 1538 / 1290;
-// 內紙一開始在扭蛋裡的大小與位置
 const PAPER_START_SCALE = 1.3;
 const PAPER_START_Y = 0.5;
-// 內紙最後停留的深度（越大越靠近鏡頭）
 const PAPER_END_Z = 2.2;
 
 export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
@@ -28,7 +25,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
   const isAnimating = ref(false);
   const rotationComplete = ref(false);
 
-  // 創建方格紋理
   const createGridTexture = (color: number) => {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -50,7 +46,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     return new THREE.CanvasTexture(canvas);
   };
 
-  // 建立半顆扭蛋殼：外殼 + 內壁 + 圓弧邊緣，打開時看得到殼的厚度（3D）
   const createShellHalf = (
     radius: number,
     isTop: boolean,
@@ -73,7 +68,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
       new THREE.SphereGeometry(innerRadius, 64, 32, 0, Math.PI * 2, thetaStart, Math.PI / 2),
       materials.inner,
     );
-    // 殼的切口：圓環把外殼與內壁接起來
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(radius - thickness / 2, thickness / 2, 16, 96),
       materials.rim,
@@ -84,13 +78,11 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     return group;
   };
 
-  // 創建扭蛋幾何體
   const createGashapon = (config: GashaponConfig) => {
     const radius = config.ballRadius || 2;
     const mainColor = new THREE.Color(config.color);
     const lightColor = mainColor.clone().lerp(new THREE.Color(0xffffff), 0.55);
 
-    // 上半部 - 半透明亮面塑膠
     gashaponTop = createShellHalf(radius, true, {
       outer: new THREE.MeshPhysicalMaterial({
         color: mainColor,
@@ -119,7 +111,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     });
     scene.add(gashaponTop);
 
-    // 下半部 - 方格紋理實心塑膠
     gashaponBottom = createShellHalf(radius, false, {
       outer: new THREE.MeshPhysicalMaterial({
         map: createGridTexture(config.color),
@@ -140,12 +131,10 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     });
     scene.add(gashaponBottom);
 
-    // 稍微俯視，讓球體有立體感
     gashaponTop.rotation.x = 0.25;
     gashaponBottom.rotation.x = 0.25;
   };
 
-  // 扭蛋裡的內紙：背面是白紙，正面是對應的御守，打開時翻正放大
   const createPaper = (cardImage?: string) => {
     paper = new THREE.Group();
     const geometry = new THREE.PlaneGeometry(1, CARD_ASPECT);
@@ -171,21 +160,18 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     back.position.z = -0.01;
 
     paper.add(front, back);
-    // 一開始背面（白紙）朝向鏡頭，斜放在扭蛋裡
     paper.scale.setScalar(PAPER_START_SCALE);
     paper.position.set(0, PAPER_START_Y, 0);
     paper.rotation.set(-0.35, Math.PI, 0.25);
     paper.renderOrder = 2;
     scene.add(paper);
 
-    // 最後的大小：約佔畫面寬度 75%，且不超過畫面高度 62%
     const distance = camera.position.z - PAPER_END_Z;
     const visibleHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const visibleWidth = visibleHeight * camera.aspect;
     paperEndScale = Math.min(visibleWidth * 0.75, (visibleHeight * 0.62) / CARD_ASPECT);
   };
 
-  // 渲染循環
   const startRenderLoop = () => {
     const render = () => {
       animationId = requestAnimationFrame(render);
@@ -194,11 +180,9 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     render();
   };
 
-  // 初始化場景
   const initScene = (config: GashaponConfig) => {
     if (!container.value) return;
 
-    // 創建場景和相機
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(
       75,
@@ -208,14 +192,12 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     );
     camera.position.set(0, 0, 8);
 
-    // 創建渲染器
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setClearColor(0x000000, 0);
     renderer.setSize(container.value.clientWidth, container.value.clientHeight);
     renderer.shadowMap.enabled = true;
     container.value.appendChild(renderer.domElement);
 
-    // 添加光源：環境光 + 主光 + 背光輪廓，讓殼有立體層次
     scene.add(new THREE.AmbientLight(0xffffff, 0.5));
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.6));
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -226,16 +208,11 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     rimLight.position.set(-5, 2, -4);
     scene.add(rimLight);
 
-    // 創建扭蛋
     createGashapon(config);
     createPaper(config.cardImage);
     startRenderLoop();
   };
 
-  // 創建扭蛋幾何體 - 移除這個重複的函數定義
-  // 創建方格紋理 - 移除這個重複的函數定義
-
-  // 旋轉動畫
   const rotateGashapon = async () => {
     const duration = 2000;
     const startTime = Date.now();
@@ -246,7 +223,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
         const angle = progress * Math.PI * 2;
 
         gashaponTop.rotation.y = angle;
-        // 內紙只輕輕晃動，保持白紙背面朝外，打開前不露出御守
         paper.rotation.y = Math.PI + Math.sin(angle) * 0.35;
         gashaponBottom.rotation.y = angle;
 
@@ -261,8 +237,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     });
   };
 
-  // 開啟動畫
-  // onHalfOpen：扭蛋打開到一半時觸發（顯示御守）
   const openGashapon = async (onHalfOpen?: () => void) => {
     const duration = 3000;
     const startTime = Date.now();
@@ -279,7 +253,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
           onHalfOpen();
         }
 
-        // 上下殼分開，並往鏡頭翻轉，露出殼的內壁與厚度
         gashaponTop.position.y = easeProgress * 3;
         gashaponTop.rotation.z = easeProgress * Math.PI * 0.2;
         gashaponTop.rotation.x = 0.25 - easeProgress * 0.9;
@@ -287,7 +260,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
         gashaponBottom.rotation.z = -easeProgress * Math.PI * 0.25;
         gashaponBottom.rotation.x = 0.25 + easeProgress * 0.6;
 
-        // 內紙：殼一分開就順勢翻到正面、回正並放大成御守
         const t = THREE.MathUtils.smoothstep(easeProgress, 0.15, 1);
         paper.rotation.set(-0.35 * (1 - t), Math.PI + t * Math.PI, 0.25 * (1 - t));
         paper.scale.setScalar(THREE.MathUtils.lerp(PAPER_START_SCALE, paperEndScale, t));
@@ -303,7 +275,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     });
   };
 
-  // 主動畫流程
   const playAnimation = async (onHalfOpen?: () => void) => {
     if (isAnimating.value) return;
     isAnimating.value = true;
@@ -316,9 +287,6 @@ export function useThreeGashapon(container: Ref<HTMLDivElement | undefined>) {
     }
   };
 
-  // 渲染循環 - 移除重複定義
-
-  // 清理資源
   const cleanup = () => {
     if (animationId) cancelAnimationFrame(animationId);
     if (scene) {

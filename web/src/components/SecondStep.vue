@@ -72,7 +72,6 @@
       </ZoomOut>
     </div>
 
-    <!-- 畫圖模態視窗 -->
     <DrawingModal
       v-model="showDrawingModal"
       @confirm="handleDrawingConfirm"
@@ -87,8 +86,6 @@ import TypeWriter from 'src/components/TypeWriter.vue';
 import ZoomOut from 'src/components/ZoomOut.vue';
 import DrawingModal from './DrawingModal.vue';
 import { useCounterStore } from '../stores/store';
-
-// 引入畫圖模態視窗組件
 
 defineProps<{
   cardID: number;
@@ -110,17 +107,14 @@ const showDrawingModal = ref(false);
 const drawingImageData = ref('');
 
 const checkTextLength = () => {
-  // 計算行數和實際字數
   const lines = userText.value.split('\n');
   const actualCharCount = userText.value.replace(/\n/g, '').length;
 
-  // 限制最多3行
   if (lines.length > 3) {
     userText.value = lines.slice(0, 3).join('\n');
     return;
   }
 
-  // 限制實際字數為15字
   if (actualCharCount > 15) {
     const chars = Array.from(userText.value);
     let charCount = 0;
@@ -128,15 +122,12 @@ const checkTextLength = () => {
     const rebuiltText = chars
       .filter((char) => {
         if (char === '\n') {
-          // 換行符不計入字數，保留
           return true;
         }
         if (charCount < 15) {
-          // 實際文字字符，且未超過15字限制
           charCount += 1;
           return true;
         }
-        // 超過15字的文字字符，過濾掉
         return false;
       })
       .join('');
@@ -144,7 +135,6 @@ const checkTextLength = () => {
     userText.value = rebuiltText;
   }
 
-  // 發送文字變更事件到父組件（換行符會在顯示時轉為<br>）
   emit('text-change', userText.value);
 };
 
@@ -154,7 +144,6 @@ const openDrawingModal = () => {
 
 const handleDrawingConfirm = (imageData: string) => {
   drawingImageData.value = imageData;
-  // 清空文字輸入，因為用戶選擇了畫圖
   userText.value = '';
   emit('text-change', '');
   emit('img-change', imageData);
@@ -182,11 +171,9 @@ const GTMEvent = () => {
 };
 
 const toResult = () => {
-  // GTM事件
   GTMEvent();
-  // 如果有繪圖資料，優先使用繪圖；否則使用文字
   if (drawingImageData.value) {
-    store.setUserText(''); // 清空文字
+    store.setUserText('');
   } else {
     store.setUserText(userText.value);
   }

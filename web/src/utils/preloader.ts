@@ -1,16 +1,6 @@
-// import FontFaceObserver from 'fontfaceobserver';
-
 export class Preloader {
   async loadAll() {
-    return Promise.all([this.loadFonts(), this.loadImages()]);
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  private async loadFonts() {
-    // 請安裝 FontFaceObserver 套件
-    // const fontA = new FontFaceObserver('Gen Jyuu Gothic');
-    // const fontB = new FontFaceObserver('lihsianti');
-    // return Promise.all([fontA.load(), fontB.load()]);
+    return this.loadImages();
   }
 
   private async loadImages() {
@@ -52,7 +42,7 @@ export class Preloader {
           const audio = new Audio(url.replace('/public', ''));
           audio.addEventListener('canplaythrough', () => resolve(audio));
           audio.addEventListener('error', reject);
-          audio.load(); // iOS
+          audio.load();
         }),
     );
     await Promise.all(soundPromises);

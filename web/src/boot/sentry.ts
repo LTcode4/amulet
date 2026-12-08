@@ -11,12 +11,8 @@ export default boot(({ app, router }) => {
     integrations: [Sentry.browserTracingIntegration({ router }), Sentry.replayIntegration()],
     environment: process.env.QUASAR_ENVIRONMENT,
     release: version,
-    // Set tracesSampleRate to 1.0 to capture 100%
-    // of transactions for tracing.
-    // We recommend adjusting this value in production
     tracesSampleRate: process.env.QUASAR_ENVIRONMENT === 'production' ? 0.1 : 1.0,
 
-    // Set tracePropagationTargets to control for which URLs trace propagation should be enabled
     tracePropagationTargets: [
       'localhost',
       process.env.INTERACTION_INFRA_API as string,
@@ -24,7 +20,6 @@ export default boot(({ app, router }) => {
       window.location.origin,
     ].filter((v) => !!v),
 
-    // Only capture Replay for sessions with an error
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
   });

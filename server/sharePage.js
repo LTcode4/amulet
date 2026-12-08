@@ -1,7 +1,5 @@
-// 個人分享頁：輸出帶 Open Graph meta 的 HTML，讓社群預覽顯示使用者自己的御守
 const SITE_URL = (process.env.SITE_URL || 'https://amulet.web-interactive.org').replace(/\/$/, '');
 
-// 與前端 src/data/balls-message.ts 對應；6 號特別卡沒有個別名稱
 const CARD_NAMES = {
     1: '健康御守',
     2: '財富御守',
@@ -10,7 +8,6 @@ const CARD_NAMES = {
     5: '平安御守',
 };
 
-// 分享 id 格式：<13 位時間戳>_<卡號 1-6>_<uuid>，舊格式沒有卡號
 const SHARE_ID_RE = /^(\d{13})_(?:([1-6])_)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 function parseShareId(id) {
@@ -28,7 +25,6 @@ function renderSharePage({ imageUrl, shareUrl, cardId }) {
     const title = `我幫你求了一個${amulet}！`;
     const description = '我幫你求了一個御守🙏 五行能量加持，願你平安順心、好運連連！點開收下你的專屬祝福吧～';
     const playUrl = `${SITE_URL}/?openExternalBrowser=1`;
-    // LINE 內建瀏覽器看到 openExternalBrowser=1 會改用手機預設瀏覽器開啟
     const externalUrl = `${shareUrl}?openExternalBrowser=1`;
     const e = escapeHtml;
 

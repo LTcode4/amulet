@@ -1,8 +1,5 @@
 import * as THREE from 'three';
 
-// 扭蛋機裡的扭蛋：與開扭蛋動畫（useThreeGashapon）同樣的外觀
-// 上半部半透明亮面塑膠、下半部方格紋理、中間一圈接縫，裡面有一張御守紙。
-
 export interface CapsuleMaterials {
   top: THREE.Material;
   bottom: THREE.Material;
@@ -60,7 +57,6 @@ export const createCapsuleMaterials = (color: number): CapsuleMaterials => {
   };
 };
 
-// 幾何體所有扭蛋共用，減少記憶體與 GPU 負擔
 const geometryCache = new Map<number, Record<string, THREE.BufferGeometry>>();
 const getGeometries = (radius: number) => {
   let geometries = geometryCache.get(radius);
@@ -91,11 +87,9 @@ export const createCapsule = (
   const seam = new THREE.Mesh(geometries.seam, materials.seam);
   seam.rotation.x = Math.PI / 2;
 
-  // 先畫不透明的部分，再畫半透明的上蓋
   top.renderOrder = 1;
   group.add(bottom, seam, top);
 
-  // 御守紙放在上半部，透過半透明殼看得到
   if (options.paper !== false) {
     const paper = new THREE.Mesh(geometries.paper, materials.paper);
     paper.position.set(0, radius * 0.35, 0);
@@ -105,7 +99,6 @@ export const createCapsule = (
   return group;
 };
 
-// 扭蛋機用的光源：主光 + 天光 + 背光，讓亮面塑膠有高光與立體感
 export const addCapsuleLights = (scene: THREE.Scene) => {
   scene.add(new THREE.AmbientLight(0xffffff, 0.45));
   scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.7));
