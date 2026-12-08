@@ -9,6 +9,13 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useCounterStore } from 'src/stores/store';
 import * as THREE from 'three';
 import { colors } from 'src/data/balls-message';
+import {
+  createCapsule as createSharedCapsule,
+  createCapsuleMaterials,
+  addCapsuleLights,
+  disposeCapsuleResources,
+  type CapsuleMaterials,
+} from 'src/composables/play/capsule';
 
 const store = useCounterStore();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -30,49 +37,20 @@ let previousMousePosition = { x: 0, y: 0 };
 const targetRotation = { x: 0, y: 0 };
 const currentRotation = { x: 0, y: 0 };
 
-// 創建扭蛋 - 增強塑膠質感
+// 創建扭蛋：與扭蛋機裡的扭蛋同樣外觀（不放內紙）
+let capsuleMaterials: CapsuleMaterials | null = null;
 const createCapsule = (): THREE.Group => {
+  const color = store.userCardId === 6 ? 0x222222 : useColor.value?.color ?? 0x8ec743;
+  capsuleMaterials = createCapsuleMaterials(color);
+  const shared = createSharedCapsule(1, capsuleMaterials, { paper: false });
+  // 動畫以 children[0] 為上蓋、children[1] 為下殼（含接縫）分別開合
+  const [bottom, seam, top] = [...shared.children];
+  const topGroup = new THREE.Group();
+  topGroup.add(top);
+  const bottomGroup = new THREE.Group();
+  bottomGroup.add(bottom, seam);
   const group = new THREE.Group();
-
-  // 上半身（半透明紅色塑膠）
-  const topGeometry = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-  const topMaterial = new THREE.MeshPhongMaterial({
-    color: store.userCardId === 6 ? 0x000000 : useColor.value!.color,
-    transparent: true,
-    opacity: 0.7,
-    shininess: 120,
-    specular: 0xffffff,
-    reflectivity: 0.8,
-    // 塑膠感的光澤
-    emissive: 0x220000,
-    emissiveIntensity: 0.1,
-  });
-  const topHalf = new THREE.Mesh(topGeometry, topMaterial);
-
-  // 下半身（不透明紅色塑膠）
-  const bottomGeometry = new THREE.SphereGeometry(
-    1,
-    32,
-    16,
-    0,
-    Math.PI * 2,
-    Math.PI / 2,
-    Math.PI / 2,
-  );
-  const bottomMaterial = new THREE.MeshPhongMaterial({
-    color: store.userCardId === 6 ? 0x000000 : useColor.value!.color,
-    shininess: 120,
-    specular: 0xffffff,
-    reflectivity: 0.9,
-    // 塑膠感的光澤
-    emissive: 0x110000,
-    emissiveIntensity: 0.05,
-  });
-  const bottomHalf = new THREE.Mesh(bottomGeometry, bottomMaterial);
-
-  group.add(topHalf);
-  group.add(bottomHalf);
-
+  group.add(topGroup, bottomGroup);
   return group;
 };
 
@@ -185,17 +163,8 @@ const initScene = (): void => {
   renderer.setClearColor(0x000000, 0); // 設置透明背景
   // 移除陰影設定
 
-  // 自然照明設定
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.8); // 更亮的環境光
-  scene.add(ambientLight);
-
-  const directionalLight = new THREE.DirectionalLight(0xffeaa7, 0.6); // 溫暖的陽光色
-  directionalLight.position.set(3, 8, 4);
-  scene.add(directionalLight);
-
-  const fillLight = new THREE.DirectionalLight(0xa8e6cf, 0.3); // 淡藍色補光
-  fillLight.position.set(-3, 2, -2);
-  scene.add(fillLight);
+  // 與扭蛋機相同的光源，讓扭蛋有同樣的亮面塑膠質感
+  addCapsuleLights(scene);
 
   // 創建物件
   capsule = createCapsule();
@@ -407,6 +376,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
 
   // 清理 Three.js 資源
+  if (capsuleMaterials) disposeCapsuleResources([capsuleMaterials]);
   if (renderer) {
     renderer.dispose();
   }
