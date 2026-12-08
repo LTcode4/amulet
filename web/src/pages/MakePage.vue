@@ -26,12 +26,14 @@
           alt="扭蛋御守"
           class="shadow w-full z-10"
           @load="onBaseImageLoad" />
+        <!-- 繪圖完整填滿御守的書寫框（位置、大小、圓角都對齊），不留白邊 -->
         <img
           v-if="currentImg"
           ref="overlayImage"
           :src="currentImg"
           alt="繪圖"
-          class="w-[53%] absolute z-10 bottom-[13%] h-[15%] left-1/2 -translate-x-1/2 high-quality-image"
+          class="absolute z-10 high-quality-image"
+          :style="drawingAreaStyle"
           @load="onImageLoad" />
         <div
           v-else
@@ -71,6 +73,19 @@ import { useRouter } from 'vue-router';
 import { useCounterStore } from 'src/stores/store';
 import SecondStep from 'src/components/SecondStep.vue';
 import LoadingIcon from 'src/components/LoadingIcon.vue';
+import {
+  DRAWING_AREA,
+  DRAWING_AREA_RADIUS,
+  DRAWING_AREA_BORDER_RADIUS,
+} from 'src/data/drawing-area';
+
+const drawingAreaStyle = {
+  left: `${DRAWING_AREA.left * 100}%`,
+  top: `${DRAWING_AREA.top * 100}%`,
+  width: `${DRAWING_AREA.width * 100}%`,
+  height: `${DRAWING_AREA.height * 100}%`,
+  borderRadius: DRAWING_AREA_BORDER_RADIUS,
+};
 
 const store = useCounterStore();
 const $q = useQuasar();
@@ -393,17 +408,27 @@ const captureAreaAsImage = async (): Promise<string> => {
   if (currentImg.value) {
     try {
       const overlayImg = await loadImageToCanvas(currentImg.value);
-      // 計算覆蓋圖片的位置和尺寸
-      const overlayWidth = targetWidth * 0.53;
-      const overlayHeight = targetHeight * 0.15;
-      const overlayX = (targetWidth - overlayWidth) / 2; // 水平居中
-      const overlayY = targetHeight * 0.72; // 底部 13% 的位置
+      // 繪圖填滿御守的書寫框，並依框的圓角裁切
+      const overlayX = targetWidth * DRAWING_AREA.left;
+      const overlayY = targetHeight * DRAWING_AREA.top;
+      const overlayWidth = targetWidth * DRAWING_AREA.width;
+      const overlayHeight = targetHeight * DRAWING_AREA.height;
+      const radius = overlayWidth * DRAWING_AREA_RADIUS;
 
       // 設定高品質圖片渲染
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
 
+      ctx.save();
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(overlayX, overlayY, overlayWidth, overlayHeight, radius);
+      } else {
+        ctx.rect(overlayX, overlayY, overlayWidth, overlayHeight);
+      }
+      ctx.clip();
       ctx.drawImage(overlayImg, overlayX, overlayY, overlayWidth, overlayHeight);
+      ctx.restore();
     } catch (e) {
       Sentry.captureException(`載入${currentImg.value}圖片並轉換為 Canvas 失敗:${e}`);
     }

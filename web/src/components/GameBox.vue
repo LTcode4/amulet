@@ -10,9 +10,8 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 
 type Ball = {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   body: CANNON.Body;
-  innerSquare?: THREE.Mesh;
 };
 
 // 畫布參考
@@ -75,6 +74,7 @@ const createBoxContainer = () => {
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
+    depthWrite: false, // 隱形牆不能擋住後面的半透明扭蛋殼
   });
 
   // 底部牆壁 - 使用側牆顏色
@@ -193,28 +193,9 @@ const createBoxContainer = () => {
 
 // 複製球體到下方盒子
 const copyBallToBoxContainer = (ball: any) => {
-  // 複製球體幾何體及材質
-  const sphereGeometry = new THREE.SphereGeometry(ballRadius, 32, 32);
-  const sphereMaterial = ball.mesh.material.clone();
-  const sphereMesh = new THREE.Mesh(sphereGeometry, sphereMaterial);
-  sphereMesh.castShadow = true; // 讓球體投射陰影
-  sphereMesh.receiveShadow = true; // 讓球體接收陰影
+  // 複製同一顆扭蛋（共用幾何體與材質）
+  const sphereMesh = ball.mesh.clone(true);
   boxScene.add(sphereMesh);
-
-  // 複製內部紙張
-  let innerSquareMesh = null;
-  if (ball.innerSquare) {
-    const paperGeometry = new THREE.BoxGeometry(
-      ball.innerSquare.geometry.parameters.width,
-      ball.innerSquare.geometry.parameters.height,
-      ball.innerSquare.geometry.parameters.depth,
-    );
-    const paperMaterial = ball.innerSquare.material.clone();
-    innerSquareMesh = new THREE.Mesh(paperGeometry, paperMaterial);
-    sphereMesh.add(innerSquareMesh);
-    innerSquareMesh.position.copy(ball.innerSquare.position);
-    innerSquareMesh.rotation.copy(ball.innerSquare.rotation);
-  }
 
   // 創建新的物理球體
   const sphereShape = new CANNON.Sphere(ballRadius);
@@ -232,13 +213,14 @@ const copyBallToBoxContainer = (ball: any) => {
     }),
   });
 
-  // 設置初始速度為垂直向下
-  sphereBody.velocity.set(0, -5, 0); // 向下的速度，稍微降低速度使動畫更自然
+  // 設置初始速度為垂直向下，並保留原本的轉向
+  sphereBody.velocity.set(0, -25, 0);
+  sphereBody.quaternion.copy(ball.body.quaternion);
 
   boxWorld.addBody(sphereBody);
-  boxBalls.push({ mesh: sphereMesh, body: sphereBody, innerSquare: innerSquareMesh });
+  boxBalls.push({ mesh: sphereMesh, body: sphereBody });
 
-  return { mesh: sphereMesh, body: sphereBody, innerSquare: innerSquareMesh };
+  return { mesh: sphereMesh, body: sphereBody };
 };
 
 // 計算下方盒子的尺寸並設置透視相機
@@ -346,7 +328,7 @@ const initBoxScene = () => {
 
   // 初始化物理世界
   boxWorld = new CANNON.World({
-    gravity: new CANNON.Vec3(0, -7.5, 0),
+    gravity: new CANNON.Vec3(0, -40, 0),
   });
 
   // 設定物理世界參數
@@ -402,7 +384,7 @@ const animate = (time: number) => {
     ball.mesh.quaternion.copy(ball.body.quaternion as any);
 
     // 限制球體的最大速度
-    const maxVelocity = 15;
+    const maxVelocity = 40;
     const currentVelocity = ball.body.velocity.length();
     if (currentVelocity > maxVelocity) {
       ball.body.velocity.scale(maxVelocity / currentVelocity, ball.body.velocity);
@@ -439,7 +421,7 @@ const handleOrientation = (event: DeviceOrientationEvent) => {
   const gravityX = Math.sin(gamma) * 9.82;
   const gravityZ = Math.sin(beta) * 9.82;
 
-  boxWorld.gravity.set(gravityX, -9.82, gravityZ);
+  boxWorld.gravity.set(gravityX, -40, gravityZ);
 };
 
 // 接收從上方容器掉落的球體
