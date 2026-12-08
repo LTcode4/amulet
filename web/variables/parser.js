@@ -1,4 +1,3 @@
-// https://gist.github.com/MilosPaunovic/1da784b83466197196b4b0fd6448c0b1
 const dotenv = require('dotenv');
 
 const files = {

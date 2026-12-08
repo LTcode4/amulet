@@ -4,9 +4,8 @@
       no-spinner
       src="~/assets/images/home/bg.webp"
       alt="首頁背景"
-      class="w-full h-[100vh] object-cover object-bottom min-h-[100dvh] bg-shadow" />
+      class="w-full h-full object-cover object-bottom bg-shadow" />
 
-    <!-- Three.js 渲染容器 -->
     <div
       class="absolute z-[2] top-0 overflow-hidden left-0 w-full h-[100%] flex flex-col flex-nowrap">
       <div
@@ -14,14 +13,12 @@
         class="three-container"
         :class="{ 'scene-scale-animation': sceneScale }" />
 
-      <!-- 發光效果 -->
       <div ref="glowElement" class="glow-effect" :style="glowStyle" />
 
-      <!-- 特殊警告特效 -->
       <div
         v-if="showWarning"
         class="warning-effect absolute z-[99999] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-        <div class="text-black text-[12.8vw] md:text-[6.4vh] landscape:text-[6.4vh]">驚！</div>
+        <div class="text-black text-[12.8cqw]">驚！</div>
       </div>
     </div>
   </div>
@@ -39,102 +36,80 @@ import { useGlowEffect } from 'src/composables/play/useGlowEffect';
 const router = useRouter();
 const store = useCounterStore();
 
-// 模板引用
 const threeContainer = ref<HTMLDivElement>();
 const glowElement = ref<HTMLDivElement>();
 
-// 警告特效控制
 const showWarning = ref(false);
-// 場景縮放控制
 const sceneScale = ref(false);
 
-// 使用 composables
 const { initScene, playAnimation, cleanup } = useThreeGashapon(threeContainer);
 const { glowStyle, showGlow } = useGlowEffect();
 
-// Timeout 管理
 let animationTimeout: ReturnType<typeof setTimeout> | null = null;
 let routerTimeout: ReturnType<typeof setTimeout> | null = null;
+let isLeaving = false;
+const STAY_AFTER_REVEAL = 1500;
 
-// 主要動畫序列
 const startGashaponSequence = async () => {
   try {
-    // 開始 Three.js 動畫：內紙會翻正放大成御守，打開到一半時加上發光效果
     await playAnimation(() => {
       showGlow(2000);
     });
   } catch (e) {
     Sentry.captureException(`動畫執行失敗:${e}`);
   }
+  if (isLeaving) return;
+  routerTimeout = setTimeout(() => {
+    router.push({ name: 'MakePage' });
+  }, STAY_AFTER_REVEAL);
 };
 
-// 組件掛載
 onMounted(async () => {
-  // 檢查用戶卡片 ID
   if (!store.userCardId) {
     router.push({ name: 'HomePage' });
     return;
   }
 
-  // 特殊處理：如果是 cardId 6，顯示警告特效
   if (store.userCardId === 6) {
-    // 顯示警告特效
     showWarning.value = true;
 
-    // 2秒後隱藏警告，然後開始初始化場景
     setTimeout(() => {
       showWarning.value = false;
 
-      // 警告淡出後立即開始初始化場景
       setTimeout(() => {
-        // 初始化黑色場景
         initScene({
           color: 0x000000,
           ballRadius: 2,
           cardImage: `/images/cards/${store.userCardId}.webp`,
         });
 
-        // 觸發場景縮放動畫
         sceneScale.value = true;
 
-        // 延遲開始動畫，讓場景有從小變大的效果
         animationTimeout = setTimeout(() => {
           startGashaponSequence();
-        }, 1000); // 給場景更多時間展示從小變大的效果
-      }, 500); // 淡出動畫完成後
-    }, 3000); // 警告顯示3秒（1秒彈出 + 2秒顯示）
+        }, 1000);
+      }, 500);
+    }, 3000);
   } else {
-    // 原有邏輯：正常處理其他 cardId
     const cardColor = colors.find((color) => color.id === store.userCardId);
     if (!cardColor) {
       return;
     }
 
-    // 初始化 Three.js 場景
     initScene({
       color: cardColor.color,
       ballRadius: 2,
       cardImage: `/images/cards/${store.userCardId}.webp`,
     });
 
-    // 延遲開始動畫
     animationTimeout = setTimeout(() => {
       startGashaponSequence();
     }, 500);
   }
-
-  // 設定路由跳轉計時器
-  routerTimeout = setTimeout(
-    () => {
-      router.push({ name: 'MakePage' });
-    },
-    store.userCardId === 6 ? 15000 : 10000,
-  );
 });
 
-// 組件卸載
 onUnmounted(() => {
-  // 清除計時器
+  isLeaving = true;
   if (animationTimeout) {
     clearTimeout(animationTimeout);
     animationTimeout = null;
@@ -143,7 +118,6 @@ onUnmounted(() => {
     clearTimeout(routerTimeout);
     routerTimeout = null;
   }
-  // 清理 Three.js 資源
   cleanup();
 });
 </script>
@@ -151,7 +125,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .three-container {
   position: relative;
-  z-index: 1; // 在發光效果之上，御守才不會被光暈蓋住
+  z-index: 1;
   width: 100%;
   height: 100%;
 }
@@ -197,20 +171,16 @@ onUnmounted(() => {
 }
 
 @keyframes warning-sequence {
-  /* 彈出階段：0-1秒 */
   0% {
     opacity: 0;
     transform: translate(-50%, -50%) scale(0.3);
   }
   28.6% {
-    /* 1秒/3.5秒 = 28.6% */
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
-  /* 顯示階段：1-3秒，同時發光 */
   28.6%,
   85.7% {
-    /* 3秒/3.5秒 = 85.7% */
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
     text-shadow:
@@ -219,7 +189,6 @@ onUnmounted(() => {
       0 0 35px rgba(255, 255, 0, 0.6),
       0 0 45px rgba(255, 255, 0, 0.6);
   }
-  /* 淡出階段：3-3.5秒 */
   100% {
     opacity: 0;
     transform: translate(-50%, -50%) scale(1);

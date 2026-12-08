@@ -1,18 +1,3 @@
-// app global css in SCSS form
-
-/* 互動類型專案可以啟用下面的設定
-// user-select-none 避免文字反白、圖片被選擇
-body {
-  -webkit-user-select: none; // Safari
-  -moz-user-select: none; // Firefox
-  -ms-user-select: none; // IE10+/Edge
-  user-select: none; // 標準語法
-}
-// disable pinch zoom
-html { touch-action:none; }
-// disable 上下頁手勢
-html, body { overscroll-behavior: none; }
-*/
 @import '@loadingio/transition.css';
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 @import 'reset.scss';
@@ -27,7 +12,6 @@ img {
   pointer-events: none;
 }
 
-/* 但加上 .downloadable 的例外允許互動與儲存 */
 .downloadable img,
 img.downloadable,
 button,
@@ -88,4 +72,22 @@ p,.p {
 
 .q-dialog__inner--minimized {
   padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.page-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  container-type: inline-size;
 }

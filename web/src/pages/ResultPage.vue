@@ -1,62 +1,60 @@
 <template>
-  <div class="bg-cover bg-center relative w-full h-full overflow-hidden">
+  <div class="relative w-full h-full overflow-hidden">
     <q-img
       no-spinner
       src="~/assets/images/result/bg.webp"
       alt="首頁背景"
-      class="w-full h-full min-h-[100dvh]" />
-    <div
-      class="w-full pb-[5%] flex flex-col flex-nowrap justify-between absolute bottom-0 left-0 h-full items-center">
-      <q-img
-        no-spinner
-        src="~/assets/images/result/title.webp"
-        alt="圖片生成成功"
-        class="w-full mt-[4.6dvh] min-h-[calc((85.422/667)*100dvh)]" />
-      <div
-        v-if="store.userImage"
-        class="flex-1 min-h-0 max-w-[80.8%] flex justify-center items-center mt-[11px] md:w-[80.8%] md:flex-none md:h-auto landscape:w-[80.8%] landscape:flex-none landscape:h-auto">
-        <img
-          :src="store.userImage"
-          alt="結果御守"
-          id="btn-download-img"
-          class="shadow w-full downloadable" />
-        <p v-if="isLineApp()" class="mt-2">可長按下載圖片</p>
-      </div>
-      <article class="w-[81%] flex justify-center items-center min-h-[calc((96.734/667)*100dvh)]">
-        <div class="w-full space-y-5">
-          <!-- 分享必須在點擊當下呼叫 navigator.share，不能等按鈕動畫的延遲 -->
-          <ZoomOut
-            id="btn-share"
-            :can-animate="false"
-            @emit="share()"
-            class="btn share relative h3 w-full cursor-pointer text-white bg-black p-[5%] rounded-[10px]">
-            分享
-          </ZoomOut>
-          <div class="w-full flex flex-nowrap items-center justify-center space-x-5">
-            <ZoomOut
-              id="btn-go-home"
-              class="btn w-full h3 cursor-pointer text-white bg-black py-[3%] rounded-[10px]"
-              @emit="toHome()">
-              回至首頁
-            </ZoomOut>
-            <ZoomOut
-              v-if="!isLineApp()"
-              id="btn-download"
-              class="btn w-full h3 cursor-pointer text-black border border-black font-black py-[3%] rounded-[10px] relative"
-              @emit="download()">
-              下載
-              <q-img
-                no-spinner
-                src="~/assets/images/home/star.webp"
-                alt="星星"
-                class="w-[30%] absolute -right-[13px] top-[5px] pointer-events-none -translate-y-1/2" />
-            </ZoomOut>
+      class="absolute inset-0 w-full h-full"
+      fit="cover" />
+    <div class="page-scroll">
+      <div class="relative w-full min-h-full flex flex-col flex-nowrap items-center pb-[6%]">
+        <q-img
+          no-spinner
+          src="~/assets/images/result/title.webp"
+          alt="圖片生成成功"
+          class="w-full shrink-0 mt-[4%]" />
+        <div class="flex-1 w-full flex flex-col justify-center items-center">
+          <div v-if="store.userImage" class="w-[80.8%] shrink-0 mt-[3%]">
+            <img
+              :src="store.userImage"
+              alt="結果御守"
+              id="btn-download-img"
+              class="shadow w-full downloadable" />
+            <p v-if="isLineApp()" class="mt-2">可長按下載圖片</p>
           </div>
+          <article class="w-[81%] shrink-0 mt-[7%] space-y-5">
+            <ZoomOut
+              id="btn-share"
+              :can-animate="false"
+              @emit="share()"
+              class="btn share relative h3 w-full cursor-pointer text-white bg-black p-[5%] rounded-[10px]">
+              分享
+            </ZoomOut>
+            <div class="w-full flex flex-nowrap items-center justify-center space-x-5">
+              <ZoomOut
+                id="btn-go-home"
+                class="btn w-full h3 cursor-pointer text-white bg-black py-[3%] rounded-[10px]"
+                @emit="toHome()">
+                回至首頁
+              </ZoomOut>
+              <ZoomOut
+                v-if="!isLineApp()"
+                id="btn-download"
+                class="btn w-full h3 cursor-pointer text-black border border-black font-black py-[3%] rounded-[10px] relative"
+                @emit="download()">
+                下載
+                <q-img
+                  no-spinner
+                  src="~/assets/images/home/star.webp"
+                  alt="星星"
+                  class="w-[30%] absolute -right-[13px] top-[5px] pointer-events-none -translate-y-1/2" />
+              </ZoomOut>
+            </div>
+          </article>
         </div>
-      </article>
+      </div>
     </div>
 
-    <!-- 系統分享無法使用時（多為電腦版瀏覽器）改用自己的分享選單 -->
     <q-dialog v-model="showSharePanel">
       <q-card class="w-[90vw] max-w-[360px] rounded-[15px] p-5 text-black">
         <p class="text-center font-black text-lg mb-1">分享給好友</p>
@@ -119,10 +117,8 @@ const download = () => {
 };
 const shareText =
   '我幫你求了一個御守🙏 五行能量加持，願你平安順心、好運連連！點開收下你的專屬祝福吧～';
-// 進頁面就先把圖片轉成 File：點分享時若還要 await，瀏覽器會判定不是使用者操作而拒絕分享
 let shareFiles: File[] | null = null;
 const prepareShareFiles = async () => {
-  // 優先用本機 dataURL，不必跨域 fetch CloudFront
   const src = store.userImageData ?? store.userImage;
   if (!src) return;
   try {
@@ -136,7 +132,6 @@ const prepareShareFiles = async () => {
 
 const getShareUrl = () => store.shareUrl ?? `${window.location.origin}?openExternalBrowser=1`;
 
-// 不支援或無法使用 Web Share（多為電腦版瀏覽器）：顯示自己的分享選單
 const showSharePanel = ref(false);
 const fallbackShare = () => {
   showSharePanel.value = true;
@@ -161,21 +156,18 @@ const copyShareLink = async () => {
   }
 };
 
-// 不可為 async 或在呼叫 navigator.share 前 await
 const share = () => {
   const text = shareText;
-  // 有個人分享頁就分享它（社群預覽會顯示自己的御守），否則分享活動首頁
   const url = getShareUrl();
   if (!navigator.share) {
     fallbackShare();
     return;
   }
   const withFiles = shareFiles ? { text, url, files: shareFiles } : null;
-  // 圖片還沒準備好或不支援分享檔案的瀏覽器，改為只分享文字與連結
   const canShareFiles = withFiles && (!navigator.canShare || navigator.canShare(withFiles));
   const shareData = canShareFiles && withFiles ? withFiles : { text, url };
   navigator.share(shareData).catch((e) => {
-    if ((e as DOMException)?.name === 'AbortError') return; // 使用者取消
+    if ((e as DOMException)?.name === 'AbortError') return;
     Sentry.captureException(`分享失敗:${e}`);
     fallbackShare();
   });

@@ -6,7 +6,6 @@ interface CounterState {
   userCardId: number | null;
   userText: string | null;
   userImage: string | null;
-  // 本機產生的圖片 dataURL，分享/下載用（避免跨域 fetch CloudFront 的 CORS 問題）
   userImageData: string | null;
   shareUrl: string | null;
 }
