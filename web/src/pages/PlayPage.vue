@@ -66,7 +66,7 @@ const startGashaponSequence = async () => {
 
 onMounted(async () => {
   if (!store.userCardId) {
-    router.push({ name: 'HomePage' });
+    router.replace({ name: 'GamePage' });
     return;
   }
 
