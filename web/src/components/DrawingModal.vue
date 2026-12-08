@@ -1,6 +1,8 @@
 <template>
   <q-dialog v-model="showModal" persistent>
-    <q-card class="w-[95vw] max-w-[500px] bg-white rounded-[15px] pt-5 pb-4 px-4 text-black">
+    <q-card
+      class="drawing-card w-[95vw] max-w-[500px] bg-white rounded-[15px] pt-5 pb-4 px-4 text-black"
+      @contextmenu.prevent>
       <!-- 繪圖區域：比例與圓角和御守上的書寫框相同，畫多少就呈現多少 -->
       <div class="w-full mb-3">
         <canvas
@@ -13,7 +15,8 @@
           @pointermove="draw"
           @pointerup="stopDrawing"
           @pointercancel="stopDrawing"
-          @pointerleave="stopDrawing"></canvas>
+          @pointerleave="stopDrawing"
+          @contextmenu.prevent></canvas>
       </div>
 
       <!-- 復原 / 清除 -->
@@ -33,8 +36,8 @@
         </button>
       </div>
 
-      <!-- 筆刷樣式：手機可左右滑動 -->
-      <div class="tool-row mb-3">
+      <!-- 筆刷樣式：五個等寬按鈕，手機不需左右滑動 -->
+      <div class="tool-grid mb-3">
         <button
           v-for="tool in tools"
           :key="tool.value"
@@ -63,16 +66,17 @@
       <!-- 筆刷粗細：拉桿 + 即時預覽 -->
       <div class="flex items-center gap-3 mb-3 px-1">
         <span class="text-sm shrink-0">粗細</span>
-        <q-slider
+        <!-- 原生拉桿：手機與電腦都能直接拖曳 -->
+        <input
           id="slider-brush-size"
-          v-model="currentBrushSize"
-          class="flex-1"
-          :min="2"
-          :max="40"
-          :step="1"
-          color="black"
-          thumb-size="24px"
-          track-size="6px" />
+          v-model.number="currentBrushSize"
+          type="range"
+          class="size-range flex-1"
+          min="2"
+          max="40"
+          step="1"
+          aria-label="筆刷粗細"
+          :style="{ '--fill': `${((currentBrushSize - 2) / 38) * 100}%` }" />
         <div class="size-preview shrink-0">
           <div
             class="rounded-full"
@@ -81,15 +85,12 @@
               height: `${previewDotSize}px`,
               backgroundColor: currentTool === 'eraser' ? '#ffffff' : currentColor,
               border: currentTool === 'eraser' ? '1px solid #999' : 'none',
-              opacity: currentTool === 'marker' ? 0.45 : 1,
             }"></div>
         </div>
       </div>
 
-      <!-- 顏色：常用色 + 自訂色 -->
-      <div
-        class="tool-row mb-5"
-        :class="{ 'opacity-40 pointer-events-none': currentTool === 'eraser' }">
+      <!-- 顏色：常用色 + 自訂色（橡皮擦不需要顏色，隱藏） -->
+      <div v-if="currentTool !== 'eraser'" class="color-grid mb-5">
         <button
           v-for="color in palette"
           :key="color"
@@ -118,6 +119,10 @@
           </q-menu>
         </button>
       </div>
+
+      <p v-else class="text-center text-sm text-gray-500 mb-5 leading-[34px]">
+        拖曳即可擦除，粗細用上方拉桿調整
+      </p>
 
       <!-- 按鈕區域 -->
       <div class="flex justify-between gap-4">
@@ -157,7 +162,7 @@ interface DrawingModalEmits {
   (e: 'cancel'): void;
 }
 
-type Tool = 'pen' | 'brush' | 'marker' | 'spray' | 'eraser';
+type Tool = 'pen' | 'brush' | 'star' | 'spray' | 'eraser';
 type Point = { x: number; y: number };
 
 const props = defineProps<DrawingModalProps>();
@@ -166,7 +171,7 @@ const emit = defineEmits<DrawingModalEmits>();
 const tools: { value: Tool; label: string; icon?: string }[] = [
   { value: 'pen', label: '原子筆', icon: 'edit' },
   { value: 'brush', label: '毛筆', icon: 'brush' },
-  { value: 'marker', label: '螢光筆', icon: 'border_color' },
+  { value: 'star', label: '星星筆', icon: 'star' },
   { value: 'spray', label: '噴漆', icon: 'blur_on' },
   { value: 'eraser', label: '橡皮擦' },
 ];
@@ -207,8 +212,7 @@ let isDrawing = false;
 let activePointerId: number | null = null;
 let lastPoint: Point | null = null;
 let lastWidth = 0;
-let strokePoints: Point[] = [];
-let strokeSnapshot: ImageData | null = null; // 螢光筆每次重畫整條線，避免重疊處變深
+let distanceSinceStar = 0; // 星星筆：距離上一顆星星多遠
 let sprayTimer: ReturnType<typeof setInterval> | null = null;
 
 // 復原紀錄
@@ -286,27 +290,47 @@ const spray = (ctx: CanvasRenderingContext2D, p: Point) => {
   }
 };
 
-// 螢光筆：半透明、平頭，整條線一次重畫，重疊處不會越來越深
-const redrawMarkerStroke = (ctx: CanvasRenderingContext2D) => {
-  if (!strokeSnapshot) return;
-  ctx.putImageData(strokeSnapshot, 0, 0);
+// 星星筆：沿著筆畫蓋上大小、角度不一的星星
+const drawStar = (ctx: CanvasRenderingContext2D, p: Point, radius: number) => {
+  const spikes = 5;
+  const inner = radius * 0.45;
+  const rotation = Math.random() * Math.PI * 2;
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i += 1) {
+    const r = i % 2 === 0 ? radius : inner;
+    const angle = rotation + (i * Math.PI) / spikes;
+    const x = p.x + Math.cos(angle) * r;
+    const y = p.y + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+};
+
+const stampStars = (ctx: CanvasRenderingContext2D, from: Point, to: Point, isFirst: boolean) => {
   resetContext(ctx);
-  ctx.globalAlpha = 0.45;
-  ctx.strokeStyle = currentColor.value;
   ctx.fillStyle = currentColor.value;
-  ctx.lineCap = 'square';
-  ctx.lineWidth = currentBrushSize.value * 1.4;
-  if (strokePoints.length === 1) {
-    const s = ctx.lineWidth;
-    ctx.fillRect(strokePoints[0].x - s / 2, strokePoints[0].y - s / 2, s, s);
+  const radius = Math.max(4, currentBrushSize.value * 0.9);
+  const spacing = radius * 1.8;
+  const randomRadius = () => radius * (0.6 + Math.random() * 0.6);
+  if (isFirst) {
+    drawStar(ctx, to, randomRadius());
+    distanceSinceStar = 0;
     return;
   }
-  ctx.beginPath();
-  ctx.moveTo(strokePoints[0].x, strokePoints[0].y);
-  for (let i = 1; i < strokePoints.length; i += 1) {
-    ctx.lineTo(strokePoints[i].x, strokePoints[i].y);
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  let travelled = spacing - distanceSinceStar;
+  while (travelled <= distance) {
+    const t = travelled / distance;
+    drawStar(
+      ctx,
+      { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t },
+      randomRadius(),
+    );
+    travelled += spacing;
   }
-  ctx.stroke();
+  distanceSinceStar = distance - (travelled - spacing);
 };
 
 const paint = (to: Point, isFirst: boolean) => {
@@ -338,9 +362,8 @@ const paint = (to: Point, isFirst: boolean) => {
       lastWidth = width;
       break;
     }
-    case 'marker': {
-      strokePoints.push(to);
-      redrawMarkerStroke(ctx);
+    case 'star': {
+      stampStars(ctx, from, to, isFirst);
       break;
     }
     case 'spray': {
@@ -378,11 +401,6 @@ const startDrawing = (event: PointerEvent) => {
 
   const pos = getPos(event);
   lastPoint = null;
-  strokePoints = [];
-  strokeSnapshot =
-    currentTool.value === 'marker'
-      ? ctx.getImageData(0, 0, DRAWING_CANVAS_WIDTH, DRAWING_CANVAS_HEIGHT)
-      : null;
   paint(pos, true);
 
   if (currentTool.value === 'spray') {
@@ -404,8 +422,6 @@ const stopDrawing = (event: PointerEvent) => {
   isDrawing = false;
   activePointerId = null;
   lastPoint = null;
-  strokePoints = [];
-  strokeSnapshot = null;
   stopSpray();
   const ctx = getContext();
   if (ctx) resetContext(ctx);
@@ -437,24 +453,27 @@ onBeforeUnmount(stopSpray);
 </script>
 
 <style lang="scss" scoped>
+// 長按不要跳出右鍵選單 / 儲存圖片 / 選取文字
+.drawing-card,
+.drawing-card * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .drawing-canvas {
   touch-action: none; // 在畫布上滑動時不要捲動頁面
   box-shadow: 0 0 0 2px #d1d1d1;
 }
 
-.tool-row {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 4px 2px;
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .tool-chip {
-  flex: 1 0 58px;
+  min-width: 0;
   min-height: 56px;
   display: flex;
   flex-direction: column;
@@ -464,6 +483,7 @@ onBeforeUnmount(stopSpray);
   border-radius: 12px;
   background: #fff;
   color: #333;
+  white-space: nowrap;
   &--active {
     background: #000;
     border-color: #000;
@@ -484,6 +504,45 @@ onBeforeUnmount(stopSpray);
   }
 }
 
+// 粗細拉桿
+.size-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 32px; // 加大可觸控範圍
+  background: transparent;
+  touch-action: none;
+  cursor: pointer;
+  pointer-events: auto; // 全站 div 預設不可點，且 pointer-events 會被繼承
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #000 var(--fill), #d6d6d6 var(--fill));
+  }
+  &::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #000 var(--fill), #d6d6d6 var(--fill));
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border-radius: 50%;
+    background: #000;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  &::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #000;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+}
+
 .size-preview {
   width: 40px;
   height: 40px;
@@ -492,10 +551,19 @@ onBeforeUnmount(stopSpray);
   justify-content: center;
 }
 
+// 九個色票等分一列，手機不會被裁切
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+}
+
 .color-swatch {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
+  width: 100%;
+  max-width: 34px;
+  aspect-ratio: 1 / 1;
+  justify-self: center;
   border-radius: 50%;
   border: 1px solid #cfcfcf;
   display: flex;

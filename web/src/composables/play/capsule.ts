@@ -77,7 +77,11 @@ const getGeometries = (radius: number) => {
   return geometries;
 };
 
-export const createCapsule = (radius: number, materials: CapsuleMaterials) => {
+export const createCapsule = (
+  radius: number,
+  materials: CapsuleMaterials,
+  options: { paper?: boolean } = {},
+) => {
   const geometries = getGeometries(radius);
   const group = new THREE.Group();
 
@@ -87,14 +91,17 @@ export const createCapsule = (radius: number, materials: CapsuleMaterials) => {
   const seam = new THREE.Mesh(geometries.seam, materials.seam);
   seam.rotation.x = Math.PI / 2;
 
-  // 御守紙放在上半部，透過半透明殼看得到
-  const paper = new THREE.Mesh(geometries.paper, materials.paper);
-  paper.position.set(0, radius * 0.35, 0);
-  paper.rotation.set(-Math.PI / 2 + 0.25, 0, Math.random() * Math.PI);
-
   // 先畫不透明的部分，再畫半透明的上蓋
   top.renderOrder = 1;
-  group.add(bottom, seam, paper, top);
+  group.add(bottom, seam, top);
+
+  // 御守紙放在上半部，透過半透明殼看得到
+  if (options.paper !== false) {
+    const paper = new THREE.Mesh(geometries.paper, materials.paper);
+    paper.position.set(0, radius * 0.35, 0);
+    paper.rotation.set(-Math.PI / 2 + 0.25, 0, Math.random() * Math.PI);
+    group.add(paper);
+  }
   return group;
 };
 
