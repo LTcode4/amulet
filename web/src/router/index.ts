@@ -4,6 +4,7 @@ import {
   createRouter,
   createWebHashHistory,
   createWebHistory,
+  START_LOCATION,
 } from 'vue-router';
 
 import routes from './routes';
@@ -20,6 +21,13 @@ export default route(() => {
     routes,
 
     history: createHistory(process.env.VUE_ROUTER_BASE),
+  });
+
+  Router.beforeEach((to, from) => {
+    if (to.name === 'PlayPage' && from === START_LOCATION) {
+      return { name: 'GamePage', replace: true };
+    }
+    return true;
   });
 
   return Router;

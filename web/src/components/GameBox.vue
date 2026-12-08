@@ -1,7 +1,5 @@
 <template>
-  <canvas
-    ref="boxRef"
-    class="absolute top-[33.5%] left-1/2 -translate-x-1/2 !w-[46%] !h-[48.5%]"></canvas>
+  <canvas ref="boxRef" class="absolute inset-0 !w-full !h-full"></canvas>
 </template>
 
 <script setup lang="ts">

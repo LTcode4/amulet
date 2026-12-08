@@ -1,20 +1,20 @@
 <template>
   <div class="py-5">
-    <div v-if="currentImg" class="w-[80%] h-[20vh] text-center mx-auto mb-3">
+    <div v-if="currentImg" class="w-[90%] min-h-[25cqw] text-center mx-auto mb-3">
       <TypeWriter
         class="w-full"
         :text="[
           {
             text: '星圖已完成了，不夠理想嗎？',
-            class: 'p text-[#000] font-bold leading-[1.5]',
+            class: 'h3 text-[#000] font-bold leading-[1.5]',
           },
           {
             text: '點擊『重新繪製』來探索更深邃的宇宙吧，',
-            class: 'p text-[#000] font-bold leading-[1.5]',
+            class: 'h3 text-[#000] font-bold leading-[1.5]',
           },
           {
             text: '或者清空畫布重新編織你的星辰故事',
-            class: 'p text-[#000] font-bold leading-[1.5]',
+            class: 'h3 text-[#000] font-bold leading-[1.5]',
           },
         ]"
         :speed="100"

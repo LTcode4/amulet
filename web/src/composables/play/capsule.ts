@@ -31,7 +31,7 @@ const createGridTexture = (color: number) => {
 
 export const createCapsuleMaterials = (color: number): CapsuleMaterials => {
   const mainColor = new THREE.Color(color);
-  const lightColor = mainColor.clone().lerp(new THREE.Color(0xffffff), 0.55);
+  const seamColor = mainColor.clone().multiplyScalar(0.8);
   return {
     top: new THREE.MeshPhysicalMaterial({
       color: mainColor,
@@ -49,9 +49,9 @@ export const createCapsuleMaterials = (color: number): CapsuleMaterials => {
       clearcoatRoughness: 0.2,
     }),
     seam: new THREE.MeshPhysicalMaterial({
-      color: lightColor,
-      roughness: 0.25,
-      clearcoat: 0.8,
+      color: seamColor,
+      roughness: 0.35,
+      clearcoat: 0.5,
     }),
     paper: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }),
   };
@@ -61,11 +61,11 @@ const geometryCache = new Map<number, Record<string, THREE.BufferGeometry>>();
 const getGeometries = (radius: number) => {
   let geometries = geometryCache.get(radius);
   if (!geometries) {
-    const seamTube = radius * 0.045;
+    const seamTube = radius * 0.022;
     geometries = {
       top: new THREE.SphereGeometry(radius, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
       bottom: new THREE.SphereGeometry(radius, 40, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      seam: new THREE.TorusGeometry(radius - seamTube * 0.3, seamTube, 10, 64),
+      seam: new THREE.TorusGeometry(radius - seamTube * 0.6, seamTube, 16, 96),
       paper: new THREE.BoxGeometry(radius * 1.1, radius * 1.1, 0.12),
     };
     geometryCache.set(radius, geometries);
