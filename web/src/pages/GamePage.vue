@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full h-full bg-[#868686]">
+  <div class="game-page w-full h-full bg-[#868686]">
     <div class="game-bg">
       <q-img
         no-spinner
@@ -9,10 +9,15 @@
       <div class="game-hole">
         <GameBox @click="play()" ref="gameBoxRef" id="btn-play" class="button" />
       </div>
+      <div v-if="isText" class="game-tip">
+        <div class="animate-fade-in" :class="{ 'animate-pulse': showPulse }">
+          <div class="h2 text-[#000] font-bold">請取出扭蛋</div>
+        </div>
+      </div>
     </div>
     <article
       class="game-article absolute z-[2] left-0 top-0 w-full h-full flex flex-col flex-nowrap">
-      <GameHeader ref="gameHeaderRef" />
+      <GameHeader ref="gameHeaderRef" class="game-header" />
       <div class="flex-1 relative">
         <div class="start relative mx-auto top-[5%]">
           <q-img
@@ -43,12 +48,6 @@
         </div>
       </div>
     </article>
-    <div
-      v-if="isText"
-      class="w-full px-[20px] absolute z-[3] bottom-[2%] text-center animate-fade-in"
-      :class="{ 'animate-pulse': showPulse }">
-      <div class="h2 text-[#000] font-bold">請取出扭蛋</div>
-    </div>
   </div>
 </template>
 
@@ -245,11 +244,23 @@ onMounted(() => {
 .game-bg {
   position: absolute;
   left: 50%;
-  top: 50%;
+  bottom: 0;
   width: 100%;
   width: max(100%, calc(100cqh * 1080 / 1727));
   aspect-ratio: 1080 / 1727;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
+}
+
+.game-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 88.883%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .game-hole {
@@ -273,8 +284,30 @@ onMounted(() => {
 
 .start {
   width: 30%;
-  width: min(30%, 18cqh);
   animation: start 1s linear forwards;
+}
+
+@supports (height: 1cqh) {
+  .game-page {
+    --img-h: max(100cqh, calc(100cqw * 1727 / 1080));
+    --hole-top: calc(100cqh - var(--img-h) * 0.39317);
+    --header-h: max(22cqh, min(40cqh, calc(var(--hole-top) - 80px)));
+    --gap: calc(var(--hole-top) - var(--header-h));
+    --btn-w: max(44px, min(30cqw, 18cqh, calc((var(--gap) - 16px) / 0.866)));
+  }
+
+  .game-header {
+    height: var(--header-h);
+    flex-shrink: 0;
+  }
+
+  .start {
+    position: absolute;
+    left: 50%;
+    top: calc((var(--gap) - var(--btn-w) * 0.866) / 2);
+    width: var(--btn-w);
+    margin-left: calc(var(--btn-w) / -2);
+  }
 }
 
 .animate-fade-in {
