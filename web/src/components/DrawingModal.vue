@@ -3,7 +3,6 @@
     <q-card
       class="drawing-card w-[95vw] max-w-[500px] bg-white rounded-[15px] pt-5 pb-4 px-4 text-black"
       @contextmenu.prevent>
-      <!-- 繪圖區域：比例與圓角和御守上的書寫框相同，畫多少就呈現多少 -->
       <div class="w-full mb-3">
         <canvas
           ref="canvasRef"
@@ -11,15 +10,14 @@
           :height="DRAWING_CANVAS_HEIGHT"
           class="drawing-canvas w-full block bg-[#f6f6f4] cursor-crosshair"
           :style="{ borderRadius: DRAWING_AREA_BORDER_RADIUS }"
-          @pointerdown="startDrawing"
-          @pointermove="draw"
-          @pointerup="stopDrawing"
-          @pointercancel="stopDrawing"
-          @pointerleave="stopDrawing"
+          @mousedown="onCanvasMouseDown"
+          @touchstart="onCanvasTouchStart"
+          @touchmove="onCanvasTouchMove"
+          @touchend="onCanvasTouchEnd"
+          @touchcancel="onCanvasTouchEnd"
           @contextmenu.prevent></canvas>
       </div>
 
-      <!-- 復原 / 清除 -->
       <div class="flex justify-end gap-2 mb-2">
         <button
           id="btn-drawing-undo"
@@ -36,7 +34,6 @@
         </button>
       </div>
 
-      <!-- 筆刷樣式：五個等寬按鈕，手機不需左右滑動 -->
       <div class="tool-grid mb-3">
         <button
           v-for="tool in tools"
@@ -63,20 +60,27 @@
         </button>
       </div>
 
-      <!-- 筆刷粗細：拉桿 + 即時預覽 -->
       <div class="flex items-center gap-3 mb-3 px-1">
         <span class="text-sm shrink-0">粗細</span>
-        <!-- 原生拉桿：手機與電腦都能直接拖曳 -->
-        <input
+        <div
           id="slider-brush-size"
-          v-model.number="currentBrushSize"
-          type="range"
-          class="size-range flex-1"
-          min="2"
-          max="40"
-          step="1"
+          ref="sliderRef"
+          class="size-slider flex-1"
+          role="slider"
           aria-label="筆刷粗細"
-          :style="{ '--fill': `${((currentBrushSize - 2) / 38) * 100}%` }" />
+          :aria-valuemin="MIN_BRUSH_SIZE"
+          :aria-valuemax="MAX_BRUSH_SIZE"
+          :aria-valuenow="currentBrushSize"
+          @mousedown="onSliderMouseDown"
+          @touchstart="onSliderTouchStart"
+          @touchmove="onSliderTouchMove">
+          <div class="size-slider__track">
+            <div class="size-slider__fill" :style="{ width: `${sliderRatio * 100}%` }"></div>
+          </div>
+          <div
+            class="size-slider__thumb"
+            :style="{ left: `calc(${sliderRatio} * (100% - 24px))` }"></div>
+        </div>
         <div class="size-preview shrink-0">
           <div
             class="rounded-full"
@@ -89,7 +93,6 @@
         </div>
       </div>
 
-      <!-- 顏色：常用色 + 自訂色（橡皮擦不需要顏色，隱藏） -->
       <div v-if="currentTool !== 'eraser'" class="color-grid mb-5">
         <button
           v-for="color in palette"
@@ -124,7 +127,6 @@
         拖曳即可擦除，粗細用上方拉桿調整
       </p>
 
-      <!-- 按鈕區域 -->
       <div class="flex justify-between gap-4">
         <ZoomOut
           id="btn-drawing-cancel"
@@ -187,35 +189,32 @@ const palette = [
   '#ffffff',
 ];
 
-// 響應式資料
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const currentTool = ref<Tool>('pen');
 const currentColor = ref('#000000');
+const MIN_BRUSH_SIZE = 2;
+const MAX_BRUSH_SIZE = 40;
 const currentBrushSize = ref(8);
 const showColorPicker = ref(false);
 
-// 計算屬性
 const showModal = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
 });
 
-// 預覽圓點依畫布實際顯示比例縮放，與畫出來的粗細一致
 const previewDotSize = computed(() => {
   const canvas = canvasRef.value;
   const scale = canvas ? canvas.clientWidth / DRAWING_CANVAS_WIDTH || 1 : 1;
   return Math.max(3, Math.min(36, currentBrushSize.value * scale));
 });
 
-// 繪圖狀態
 let isDrawing = false;
-let activePointerId: number | null = null;
+let activeTouchId: number | null = null;
 let lastPoint: Point | null = null;
 let lastWidth = 0;
-let distanceSinceStar = 0; // 星星筆：距離上一顆星星多遠
+let distanceSinceStar = 0;
 let sprayTimer: ReturnType<typeof setInterval> | null = null;
 
-// 復原紀錄
 const undoStack: ImageData[] = [];
 const undoCount = ref(0);
 const canUndo = computed(() => undoCount.value > 0);
@@ -223,13 +222,13 @@ const canUndo = computed(() => undoCount.value > 0);
 const getCanvas = () => canvasRef.value;
 const getContext = () => getCanvas()?.getContext('2d') ?? null;
 
-const getPos = (event: PointerEvent): Point => {
+const getPos = (clientX: number, clientY: number): Point => {
   const canvas = getCanvas();
   if (!canvas) return { x: 0, y: 0 };
   const rect = canvas.getBoundingClientRect();
   return {
-    x: ((event.clientX - rect.left) * canvas.width) / rect.width,
-    y: ((event.clientY - rect.top) * canvas.height) / rect.height,
+    x: ((clientX - rect.left) * canvas.width) / rect.width,
+    y: ((clientY - rect.top) * canvas.height) / rect.height,
   };
 };
 
@@ -255,7 +254,6 @@ const clearAll = () => {
   ctx.clearRect(0, 0, DRAWING_CANVAS_WIDTH, DRAWING_CANVAS_HEIGHT);
 };
 
-// ===== 各種筆刷 =====
 const resetContext = (ctx: CanvasRenderingContext2D) => {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -277,7 +275,6 @@ const drawSegment = (ctx: CanvasRenderingContext2D, from: Point, to: Point, widt
   ctx.stroke();
 };
 
-// 噴漆：在筆刷範圍內隨機灑點，按住不動也會持續噴
 const spray = (ctx: CanvasRenderingContext2D, p: Point) => {
   resetContext(ctx);
   ctx.fillStyle = currentColor.value;
@@ -290,7 +287,6 @@ const spray = (ctx: CanvasRenderingContext2D, p: Point) => {
   }
 };
 
-// 星星筆：沿著筆畫蓋上大小、角度不一的星星
 const drawStar = (ctx: CanvasRenderingContext2D, p: Point, radius: number) => {
   const spikes = 5;
   const inner = radius * 0.45;
@@ -350,7 +346,6 @@ const paint = (to: Point, isFirst: boolean) => {
       break;
     }
     case 'brush': {
-      // 毛筆：移動越快線條越細，筆畫有粗細變化
       resetContext(ctx);
       ctx.strokeStyle = currentColor.value;
       ctx.fillStyle = currentColor.value;
@@ -388,21 +383,13 @@ const stopSpray = () => {
   }
 };
 
-const startDrawing = (event: PointerEvent) => {
-  if (activePointerId !== null) return; // 只處理一根手指
-  event.preventDefault();
-  const canvas = getCanvas();
+const startDrawing = (clientX: number, clientY: number) => {
   const ctx = getContext();
-  if (!canvas || !ctx) return;
-  canvas.setPointerCapture(event.pointerId);
-  activePointerId = event.pointerId;
+  if (!ctx) return;
   isDrawing = true;
   pushUndo();
-
-  const pos = getPos(event);
   lastPoint = null;
-  paint(pos, true);
-
+  paint(getPos(clientX, clientY), true);
   if (currentTool.value === 'spray') {
     stopSpray();
     sprayTimer = setInterval(() => {
@@ -411,20 +398,96 @@ const startDrawing = (event: PointerEvent) => {
   }
 };
 
-const draw = (event: PointerEvent) => {
-  if (!isDrawing || event.pointerId !== activePointerId) return;
-  event.preventDefault();
-  paint(getPos(event), false);
+const draw = (clientX: number, clientY: number) => {
+  if (!isDrawing) return;
+  paint(getPos(clientX, clientY), false);
 };
 
-const stopDrawing = (event: PointerEvent) => {
-  if (event.pointerId !== activePointerId) return;
+const stopDrawing = () => {
+  if (!isDrawing) return;
   isDrawing = false;
-  activePointerId = null;
+  activeTouchId = null;
   lastPoint = null;
   stopSpray();
   const ctx = getContext();
   if (ctx) resetContext(ctx);
+};
+
+const findTouch = (event: TouchEvent, id: number | null) =>
+  Array.from(event.changedTouches).find((touch) => touch.identifier === id);
+
+const onCanvasTouchStart = (event: TouchEvent) => {
+  event.preventDefault();
+  if (isDrawing) return;
+  const touch = event.changedTouches[0];
+  activeTouchId = touch.identifier;
+  startDrawing(touch.clientX, touch.clientY);
+};
+
+const onCanvasTouchMove = (event: TouchEvent) => {
+  event.preventDefault();
+  const touch = findTouch(event, activeTouchId);
+  if (touch) draw(touch.clientX, touch.clientY);
+};
+
+const onCanvasTouchEnd = (event: TouchEvent) => {
+  if (findTouch(event, activeTouchId)) stopDrawing();
+};
+
+const onWindowMouseMove = (event: MouseEvent) => draw(event.clientX, event.clientY);
+
+const onWindowMouseUp = () => {
+  stopDrawing();
+  window.removeEventListener('mousemove', onWindowMouseMove);
+  window.removeEventListener('mouseup', onWindowMouseUp);
+};
+
+const onCanvasMouseDown = (event: MouseEvent) => {
+  if (event.button !== 0 || isDrawing) return;
+  event.preventDefault();
+  startDrawing(event.clientX, event.clientY);
+  window.addEventListener('mousemove', onWindowMouseMove);
+  window.addEventListener('mouseup', onWindowMouseUp);
+};
+
+const sliderRef = ref<HTMLDivElement | null>(null);
+const SLIDER_EDGE = 12;
+const sliderRatio = computed(
+  () => (currentBrushSize.value - MIN_BRUSH_SIZE) / (MAX_BRUSH_SIZE - MIN_BRUSH_SIZE),
+);
+
+const setSizeFromX = (clientX: number) => {
+  const slider = sliderRef.value;
+  if (!slider) return;
+  const rect = slider.getBoundingClientRect();
+  const usable = rect.width - SLIDER_EDGE * 2;
+  const ratio = Math.min(1, Math.max(0, (clientX - rect.left - SLIDER_EDGE) / usable));
+  currentBrushSize.value = Math.round(MIN_BRUSH_SIZE + ratio * (MAX_BRUSH_SIZE - MIN_BRUSH_SIZE));
+};
+
+const onSliderTouchStart = (event: TouchEvent) => {
+  event.preventDefault();
+  setSizeFromX(event.touches[0].clientX);
+};
+
+const onSliderTouchMove = (event: TouchEvent) => {
+  event.preventDefault();
+  setSizeFromX(event.touches[0].clientX);
+};
+
+const onSliderMouseMove = (event: MouseEvent) => setSizeFromX(event.clientX);
+
+const onSliderMouseUp = () => {
+  window.removeEventListener('mousemove', onSliderMouseMove);
+  window.removeEventListener('mouseup', onSliderMouseUp);
+};
+
+const onSliderMouseDown = (event: MouseEvent) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  setSizeFromX(event.clientX);
+  window.addEventListener('mousemove', onSliderMouseMove);
+  window.addEventListener('mouseup', onSliderMouseUp);
 };
 
 const clearCanvas = () => {
@@ -446,14 +509,16 @@ const confirm = () => {
     emit('confirm', canvas.toDataURL('image/png'));
   }
   showModal.value = false;
-  // 不再清空畫布，保留繪圖內容
 };
 
-onBeforeUnmount(stopSpray);
+onBeforeUnmount(() => {
+  stopSpray();
+  onWindowMouseUp();
+  onSliderMouseUp();
+});
 </script>
 
 <style lang="scss" scoped>
-// 長按不要跳出右鍵選單 / 儲存圖片 / 選取文字
 .drawing-card,
 .drawing-card * {
   -webkit-touch-callout: none;
@@ -462,7 +527,7 @@ onBeforeUnmount(stopSpray);
 }
 
 .drawing-canvas {
-  touch-action: none; // 在畫布上滑動時不要捲動頁面
+  touch-action: none;
   box-shadow: 0 0 0 2px #d1d1d1;
 }
 
@@ -504,38 +569,33 @@ onBeforeUnmount(stopSpray);
   }
 }
 
-// 粗細拉桿
-.size-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 32px; // 加大可觸控範圍
-  background: transparent;
+.size-slider {
+  position: relative;
+  height: 36px;
+  pointer-events: auto;
   touch-action: none;
   cursor: pointer;
-  pointer-events: auto; // 全站 div 預設不可點，且 pointer-events 會被繼承
-  &::-webkit-slider-runnable-track {
+  &__track {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 50%;
     height: 6px;
+    margin-top: -3px;
     border-radius: 999px;
-    background: linear-gradient(to right, #000 var(--fill), #d6d6d6 var(--fill));
+    background: #d6d6d6;
+    overflow: hidden;
   }
-  &::-moz-range-track {
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(to right, #000 var(--fill), #d6d6d6 var(--fill));
-  }
-  &::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 24px;
-    height: 24px;
-    margin-top: -9px;
-    border-radius: 50%;
+  &__fill {
+    height: 100%;
     background: #000;
-    border: 3px solid #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   }
-  &::-moz-range-thumb {
+  &__thumb {
+    position: absolute;
+    top: 50%;
     width: 24px;
     height: 24px;
+    margin-top: -12px;
     border-radius: 50%;
     background: #000;
     border: 3px solid #fff;
@@ -551,7 +611,6 @@ onBeforeUnmount(stopSpray);
   justify-content: center;
 }
 
-// 九個色票等分一列，手機不會被裁切
 .color-grid {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
