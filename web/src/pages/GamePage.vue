@@ -100,7 +100,7 @@ const handleStartClick = () => {
   const { ball } = closestBallData;
 
   // 強制球體垂直向下掉落，不受陀螺儀影響
-  ball.body.velocity.set(0, -15, 0); // 給予更強的向下速度
+  ball.body.velocity.set(0, -40, 0); // 給予更強的向下速度
   ball.body.angularVelocity.set(0, 0, 0); // 停止旋轉
 
   // 設置不與任何物體碰撞
@@ -130,7 +130,7 @@ const handleStartClick = () => {
     setTimeout(() => {
       showPulse.value = true;
     }, 500);
-  }, 2500); // 縮短延遲時間，確保球體動畫完成後再顯示
+  }, 1200); // 扭蛋落入取出口後顯示
 };
 
 // 使用 CSS 動畫來代替 JavaScript 控制旋轉

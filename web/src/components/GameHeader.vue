@@ -16,12 +16,18 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { getRandomColor } from 'src/data/balls-message';
 import { useGyroscope } from 'src/composables/useGyroscope';
+import {
+  createCapsule,
+  createCapsuleMaterials,
+  addCapsuleLights,
+  disposeCapsuleResources,
+  type CapsuleMaterials,
+} from 'src/composables/play/capsule';
 
 type Ball = {
   id: number;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   body: CANNON.Body;
-  innerSquare?: THREE.Mesh;
   isTransferring?: boolean;
 };
 
@@ -65,6 +71,23 @@ let containerDepth = 8;
 // 球體大小（80px對應的Three.js單位）
 const ballRadius = 2;
 
+// 重力與速度：數值越大扭蛋落下與滾動越快
+const GRAVITY = 60;
+const TILT_GRAVITY = 25; // 手機傾斜時的水平重力
+const MAX_VELOCITY = 40;
+const BALL_SPAWN_INTERVAL = 0.15; // 每顆扭蛋投放間隔（秒）
+
+// 每種顏色共用一組材質
+const capsuleMaterials = new Map<number, CapsuleMaterials>();
+const getCapsuleMaterials = (id: number, color: number) => {
+  let materials = capsuleMaterials.get(id);
+  if (!materials) {
+    materials = createCapsuleMaterials(color);
+    capsuleMaterials.set(id, materials);
+  }
+  return materials;
+};
+
 // 檢測是否為iOS裝置
 const detectIOS = () => {
   const userAgent = window.navigator.userAgent.toLowerCase();
@@ -86,15 +109,15 @@ const handleOrientation = (event: DeviceOrientationEvent) => {
   // 根據不同平台調整陀螺儀數據
   if (isIOS.value) {
     // iOS的座標系統需特別處理
-    gravityX = Math.sin(gamma) * 9.82;
-    gravityZ = Math.sin(beta) * 9.82;
+    gravityX = Math.sin(gamma) * TILT_GRAVITY;
+    gravityZ = Math.sin(beta) * TILT_GRAVITY;
   } else {
     // 其他平台
-    gravityX = Math.sin(gamma) * 9.82;
-    gravityZ = Math.sin(beta) * 9.82;
+    gravityX = Math.sin(gamma) * TILT_GRAVITY;
+    gravityZ = Math.sin(beta) * TILT_GRAVITY;
   }
 
-  world.gravity.set(gravityX, -9.82, gravityZ);
+  world.gravity.set(gravityX, -GRAVITY, gravityZ);
 };
 
 // 處理DeviceMotion事件（提供額外支援）
@@ -111,9 +134,9 @@ const handleDeviceMotion = (event: DeviceMotionEvent) => {
   // 根據加速度調整重力方向（需要調整系數以獲得良好的遊戲體驗）
   // iOS和Android的座標系統不同，需要特別處理
   if (isIOS.value) {
-    world.gravity.set(-x * 0.9, -9.82, y * 0.9);
+    world.gravity.set(-x * 2.5, -GRAVITY, y * 2.5);
   } else {
-    world.gravity.set(x * 0.9, -9.82, y * 0.9);
+    world.gravity.set(x * 2.5, -GRAVITY, y * 2.5);
   }
 };
 
@@ -147,6 +170,7 @@ const createContainer = () => {
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
+    depthWrite: false, // 隱形牆不能擋住後面的半透明扭蛋殼
   });
 
   // 底部牆壁
@@ -262,113 +286,14 @@ const createContainer = () => {
 
 // 創建一個有方格紋路的球體
 const createOneBall = () => {
-  const sphereGeometry = new THREE.SphereGeometry(ballRadius, 32, 32);
   const selectedColor = getRandomColor();
 
-  // 創建方格紋理
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const context = canvas.getContext('2d');
-
-  if (context) {
-    // 設置主色和深色
-    const mainColor = selectedColor.main.clone();
-    const darkerColor = mainColor.clone().multiplyScalar(0.5);
-
-    // 先填充整個畫布為主色（半透明）
-    context.fillStyle = `rgba(${Math.floor(mainColor.r * 255)}, ${Math.floor(
-      mainColor.g * 255,
-    )}, ${Math.floor(mainColor.b * 255)}, 0.6)`;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    // 選擇只繪製左半邊或上半邊的方格紋路
-    const halfStyle = Math.random() > 0.5 ? 'left' : 'top';
-
-    // 繪製方格紋路，只在一半區域
-    const gridSize = 64; // 方格大小一致
-
-    for (let x = 0; x < canvas.width; x += gridSize) {
-      for (let y = 0; y < canvas.height; y += gridSize) {
-        // 只在半球區域繪製不透明方格
-        if (
-          (halfStyle === 'left' && x < canvas.width / 2) ||
-          (halfStyle === 'top' && y < canvas.height / 2)
-        ) {
-          // 設置基礎顏色（完全不透明）
-          if ((Math.floor(x / gridSize) + Math.floor(y / gridSize)) % 2 === 0) {
-            context.fillStyle = darkerColor.getStyle();
-          } else {
-            context.fillStyle = mainColor.getStyle();
-          }
-          context.fillRect(x, y, gridSize, gridSize);
-        }
-      }
-    }
-
-    // 繪製分隔兩半的線紋路
-    context.lineWidth = 4; // 線條寬度
-    context.strokeStyle = '#ffffff'; // 使用白色線條
-
-    if (halfStyle === 'left') {
-      // 繪製垂直分隔線
-      context.beginPath();
-      context.moveTo(canvas.width / 2, 0);
-      context.lineTo(canvas.width / 2, canvas.height);
-      context.stroke();
-    } else {
-      // 繪製水平分隔線
-      context.beginPath();
-      context.moveTo(0, canvas.height / 2);
-      context.lineTo(canvas.width, canvas.height / 2);
-      context.stroke();
-    }
-  }
-
-  // 創建紋理
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1, 1);
-
-  // 使用紋理創建材質，設定適當的透明度
-  const sphereMaterial = new THREE.MeshPhongMaterial({
-    map: texture,
-    shininess: 70,
-    transparent: true,
-    opacity: 1.0, // 設置為1.0，紋理自身的透明度會保留
-  });
-
-  const sphereMesh = new THREE.Mesh(sphereGeometry, sphereMaterial);
-  sphereMesh.castShadow = true;
-  sphereMesh.receiveShadow = true;
-  scene.add(sphereMesh);
-
-  // 創建內部的正方形紙物體 (5px厚度)
-  const paperSize = ballRadius * 1.2; // 正方形大小，略小於球體半徑
-  const paperThickness = 0.15; // 約5px的厚度，在Three.js單位中的換算
-
-  // 創建紙張幾何體
-  const paperGeometry = new THREE.BoxGeometry(paperSize, paperSize, paperThickness);
-
-  // 為紙張創建材質
-  const paperMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff, // 白色
-    roughness: 0.7, // 稍微粗糙，像紙張
-    metalness: 0.0, // 非金屬
-  });
-
-  const paperMesh = new THREE.Mesh(paperGeometry, paperMaterial);
-  // 將紙張附加到球體內部
-  sphereMesh.add(paperMesh);
-  // 設置紙張位置，讓它在球體內部但稍微靠前
-  paperMesh.position.set(0, 0, 0.5);
-  // 隨機旋轉紙張以增加視覺變化
-  paperMesh.rotation.set(
-    Math.random() * Math.PI * 0.1,
-    Math.random() * Math.PI * 0.1,
-    Math.random() * Math.PI * 0.1,
+  // 與開扭蛋動畫相同外觀的 3D 扭蛋
+  const sphereMesh = createCapsule(
+    ballRadius,
+    getCapsuleMaterials(selectedColor.id, selectedColor.color),
   );
+  scene.add(sphereMesh);
 
   const sphereShape = new CANNON.Sphere(ballRadius);
 
@@ -411,7 +336,14 @@ const createOneBall = () => {
   sphereBody.velocity.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5);
 
   world.addBody(sphereBody);
-  balls.push({ id: selectedColor.id, mesh: sphereMesh, body: sphereBody, innerSquare: paperMesh });
+  // 隨機初始角度，讓每顆扭蛋的接縫方向不同
+  sphereBody.quaternion.setFromEuler(
+    Math.random() * Math.PI * 2,
+    Math.random() * Math.PI * 2,
+    Math.random() * Math.PI * 2,
+  );
+
+  balls.push({ id: selectedColor.id, mesh: sphereMesh, body: sphereBody });
 
   // 減少待添加的球體數量
   ballsToAdd -= 1;
@@ -542,41 +474,18 @@ const initScene = () => {
   renderer.setSize(canvasWidth, canvasHeight);
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.shadowMap.enabled = true;
-  renderer.outputEncoding = THREE.sRGBEncoding; // 增強色彩表現
 
   // 添加光源
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.7); // 提高環境光亮度
-  scene.add(ambientLight);
-
-  const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9);
-  directionalLight.position.set(5, 10, 7);
-  directionalLight.castShadow = true;
-  directionalLight.shadow.mapSize.width = 1024;
-  directionalLight.shadow.mapSize.height = 1024;
-  scene.add(directionalLight);
-
-  // 添加前方的點光源，增強前面的照明
-  const frontLight = new THREE.PointLight(0xffffff, 0.8);
-  frontLight.position.set(0, 0, 15);
-  scene.add(frontLight);
-
-  // 添加側面的點光源，使球體紋理更加明顯
-  const leftLight = new THREE.PointLight(0xffffff, 0.6);
-  leftLight.position.set(-10, 5, 5);
-  scene.add(leftLight);
-
-  const rightLight = new THREE.PointLight(0xffffff, 0.6);
-  rightLight.position.set(10, 5, 5);
-  scene.add(rightLight);
+  addCapsuleLights(scene);
 
   // 初始化物理世界，使用較低的重力加速度以減少碰撞強度
   world = new CANNON.World({
-    gravity: new CANNON.Vec3(0, -100, 0),
+    gravity: new CANNON.Vec3(0, -GRAVITY, 0),
   });
 
   // 設定物理世界的額外參數以減少碰撞
   world.defaultContactMaterial.friction = 0.2; // 降低摩擦力
-  world.defaultContactMaterial.restitution = 0.7; // 降低彈性系數
+  world.defaultContactMaterial.restitution = 0.45; // 彈性係數
   world.defaultContactMaterial.contactEquationStiffness = 1e6; // 接觸剛度
   world.defaultContactMaterial.contactEquationRelaxation = 3; // 接觸鬆弛係數
 
@@ -632,7 +541,7 @@ const animate = (time: number) => {
   nextBallTimer -= delta;
   if (nextBallTimer <= 0 && ballsToAdd > 0) {
     createOneBall();
-    nextBallTimer = 0.8; // 設定間隔時間，每0.8秒投放一個球，減少碰撞機會
+    nextBallTimer = BALL_SPAWN_INTERVAL;
   }
 
   // 更新球體位置 - 上方容器
@@ -647,8 +556,8 @@ const animate = (time: number) => {
       ball.body.velocity.z = 0;
 
       // 確保垂直向下的速度保持足夠大
-      if (ball.body.velocity.y > -10) {
-        ball.body.velocity.y = -15;
+      if (ball.body.velocity.y > -MAX_VELOCITY) {
+        ball.body.velocity.y = -MAX_VELOCITY;
       }
 
       // 防止旋轉
@@ -686,10 +595,9 @@ const animate = (time: number) => {
       }
 
       // 限制球體的最大速度以避免過度碰撞
-      const maxVelocity = 15;
       const currentVelocity = ball.body.velocity.length();
-      if (currentVelocity > maxVelocity) {
-        ball.body.velocity.scale(maxVelocity / currentVelocity, ball.body.velocity);
+      if (currentVelocity > MAX_VELOCITY) {
+        ball.body.velocity.scale(MAX_VELOCITY / currentVelocity, ball.body.velocity);
       }
 
       // 限制角速度以避免過度旋轉
@@ -721,19 +629,19 @@ const handleKeydown = (event: KeyboardEvent) => {
 
   switch (event.key) {
     case 'ArrowUp':
-      gravityZ = -9.82;
+      gravityZ = -TILT_GRAVITY;
       gravityX = 0;
       break;
     case 'ArrowDown':
-      gravityZ = 9.82;
+      gravityZ = TILT_GRAVITY;
       gravityX = 0;
       break;
     case 'ArrowLeft':
-      gravityX = -9.82;
+      gravityX = -TILT_GRAVITY;
       gravityZ = 0;
       break;
     case 'ArrowRight':
-      gravityX = 9.82;
+      gravityX = TILT_GRAVITY;
       gravityZ = 0;
       break;
     case 'r':
@@ -751,7 +659,7 @@ const handleKeydown = (event: KeyboardEvent) => {
       break;
   }
 
-  world.gravity.set(gravityX, -9.82, gravityZ);
+  world.gravity.set(gravityX, -GRAVITY, gravityZ);
 };
 
 // 設置控制選項（鍵盤和備用控制）
@@ -818,6 +726,8 @@ onBeforeUnmount(() => {
   if (scene) {
     scene.clear();
   }
+  disposeCapsuleResources([...capsuleMaterials.values()]);
+  capsuleMaterials.clear();
 
   // 清除上方容器物理世界
   if (world) {
