@@ -74,10 +74,13 @@ body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  overflow: hidden;
+  container-type: size;
   > div {
+    position: relative;
     width: 100%;
     height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
   }
 }
 
@@ -86,12 +89,11 @@ body {
     background: $main-bg-color;
     border: none;
     box-shadow: none;
-    width: 100vw;
-    height: 100vh;
-    max-height: 100dvh;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: auto;
     transform: none;
-    top: 0;
-    left: 0;
   }
 }
 </style>
