@@ -23,14 +23,6 @@
         class="warning-effect absolute z-[99999] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
         <div class="text-black text-[12.8vw] md:text-[6.4vh] landscape:text-[6.4vh]">驚！</div>
       </div>
-
-      <!-- 卡片顯示 -->
-      <q-img
-        no-spinner
-        v-if="store.userCardId"
-        :src="`/images/cards/${store.userCardId}.webp`"
-        class="w-[0px] z-[99999] absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-        :class="{ card: showCard }" />
     </div>
   </div>
 </template>
@@ -51,8 +43,6 @@ const store = useCounterStore();
 const threeContainer = ref<HTMLDivElement>();
 const glowElement = ref<HTMLDivElement>();
 
-// 卡片顯示控制
-const showCard = ref(false);
 // 警告特效控制
 const showWarning = ref(false);
 // 場景縮放控制
@@ -69,9 +59,8 @@ let routerTimeout: ReturnType<typeof setTimeout> | null = null;
 // 主要動畫序列
 const startGashaponSequence = async () => {
   try {
-    // 開始 Three.js 動畫，扭蛋打開到一半就顯示御守與發光效果
+    // 開始 Three.js 動畫：內紙會翻正放大成御守，打開到一半時加上發光效果
     await playAnimation(() => {
-      showCard.value = true;
       showGlow(2000);
     });
   } catch (e) {
@@ -102,6 +91,7 @@ onMounted(async () => {
         initScene({
           color: 0x000000,
           ballRadius: 2,
+          cardImage: `/images/cards/${store.userCardId}.webp`,
         });
 
         // 觸發場景縮放動畫
@@ -124,6 +114,7 @@ onMounted(async () => {
     initScene({
       color: cardColor.color,
       ballRadius: 2,
+      cardImage: `/images/cards/${store.userCardId}.webp`,
     });
 
     // 延遲開始動畫
@@ -158,16 +149,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
-@keyframes zoom-in {
-  0% {
-    width: 0px;
-  }
-  100% {
-    width: 75%;
-  }
-}
-
 .three-container {
+  position: relative;
+  z-index: 1; // 在發光效果之上，御守才不會被光暈蓋住
   width: 100%;
   height: 100%;
 }
@@ -202,14 +186,10 @@ onUnmounted(() => {
   );
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  z-index: 1000;
+  z-index: 0;
   pointer-events: none;
   filter: blur(1px);
   transition: none;
-}
-
-.card {
-  animation: zoom-in 3s forwards;
 }
 
 .warning-effect {
