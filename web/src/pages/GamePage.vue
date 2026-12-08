@@ -1,10 +1,15 @@
 <template>
   <div class="w-full h-full bg-[#868686]">
-    <q-img
-      no-spinner
-      src="~/assets/images/game/bg.webp"
-      alt="首頁背景"
-      class="w-full h-full bg-shadow" />
+    <div class="game-bg">
+      <q-img
+        no-spinner
+        src="~/assets/images/game/bg.webp"
+        alt="首頁背景"
+        class="w-full h-full bg-shadow" />
+      <div class="game-hole">
+        <GameBox @click="play()" ref="gameBoxRef" id="btn-play" class="button" />
+      </div>
+    </div>
     <article
       class="game-article absolute z-[2] left-0 top-0 w-full h-full flex flex-col flex-nowrap">
       <GameHeader ref="gameHeaderRef" />
@@ -36,7 +41,6 @@
             {{ showContinueText ? '請繼續長按' : '扭轉' }}
           </div>
         </div>
-        <GameBox @click="play()" ref="gameBoxRef" id="btn-play" class="button" />
       </div>
     </article>
     <div
@@ -236,6 +240,24 @@ onMounted(() => {
   50% {
     opacity: 0.7;
   }
+}
+
+.game-bg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  width: max(100%, calc(100cqh * 1080 / 1727));
+  aspect-ratio: 1080 / 1727;
+  transform: translate(-50%, -50%);
+}
+
+.game-hole {
+  position: absolute;
+  left: 29.63%;
+  top: 60.683%;
+  width: 40.741%;
+  height: 28.257%;
 }
 
 .bg-shadow {
